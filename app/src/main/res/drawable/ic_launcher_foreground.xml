@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Glowing backdrop pulse in safe 66dp area (center at 54,54) -->
+    <path
+        android:pathData="M54,54m-24,0a24,24 0 1,0 48,0a24,24 0 1,0 -48,0"
+        android:fillColor="#338B5CF6" />
+
+    <!-- Lightbulb head / Brain dome -->
+    <path
+        android:pathData="M54,28 C43,28 34,36.5 34,47 C34,53.5 37.5,58.8 42.5,62 L42.5,67 C42.5,68.5 43.5,69.5 45,69.5 L63,69.5 C64.5,69.5 65.5,68.5 65.5,67 L65.5,62 C70.5,58.8 74,53.5 74,47 C74,36.5 65,28 54,28 Z"
+        android:fillColor="#FFD13B" />
+
+    <!-- Brain grooves inside bulb -->
+    <path
+        android:pathData="M48,37 C45,39 44,43 45.5,46 C46.5,48 49,49 51,47 C52,45.5 53,42 51,39 Z"
+        android:fillColor="#F59E0B" />
+    <path
+        android:pathData="M60,37 C63,39 64,43 62.5,46 C61.5,48 59,49 57,47 C56,45.5 55,42 57,39 Z"
+        android:fillColor="#F59E0B" />
+    <path
+        android:pathData="M54,34 L54,58"
+        android:strokeColor="#D97706"
+        android:strokeWidth="2"
+        android:strokeLineCap="round" />
+
+    <!-- Lightbulb screw base -->
+    <path
+        android:pathData="M44,72 L64,72 L62,76 L46,76 Z"
+        android:fillColor="#CBD5E1" />
+    <path
+        android:pathData="M48,77 L60,77 L57,80 L51,80 Z"
+        android:fillColor="#94A3B8" />
+
+    <!-- Sparkles of intelligence -->
+    <!-- Top Sparkle -->
+    <path
+        android:pathData="M54,21 L55.5,25 L59.5,26.5 L55.5,28 L54,32 L52.5,28 L48.5,26.5 L52.5,25 Z"
+        android:fillColor="#FFFFFF" />
+    <!-- Right Sparkle -->
+    <path
+        android:pathData="M78,38 L79,41 L82,42 L79,43 L78,46 L77,43 L74,42 L77,41 Z"
+        android:fillColor="#38BDF8" />
+    <!-- Left Sparkle -->
+    <path
+        android:pathData="M30,38 L31,41 L34,42 L31,43 L30,46 L29,43 L26,42 L29,41 Z"
+        android:fillColor="#38BDF8" />
+
+    <!-- Question Mark accent on top right -->
+    <path
+        android:pathData="M70,24 C70,21.5 72,19.5 74.5,19.5 C77,19.5 79,21.5 79,24 C79,26.5 76,27.5 76,29.5 L73,29.5 C73,26.5 76,25.5 76,24 C76,23 75.5,22 74.5,22 C73.5,22 73,23 73,24 Z"
+        android:fillColor="#FFFFFF" />
+    <path
+        android:pathData="M74.5,32.5m-1.5,0a1.5,1.5 0 1,0 3,0a1.5,1.5 0 1,0 -3,0"
+        android:fillColor="#FFFFFF" />
+</vector>

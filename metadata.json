@@ -1,0 +1,6 @@
+{
+  "name": "اختبر ذكاءك",
+  "description": "تطبيق مسابقات وأسئلة ذكاء تفاعلي يحدد مستوى الأسئلة تلقائيًا حسب عمر المستخدم مع نظام تكيّف ذكي وتحديات يومية ومكافآت.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

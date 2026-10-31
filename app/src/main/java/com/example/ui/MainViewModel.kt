@@ -1,0 +1,527 @@
+package com.example.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.data.local.AchievementEntity
+import com.example.data.local.ChallengeHistoryEntity
+import com.example.data.local.QuizHistoryEntity
+import com.example.data.local.UserProfileEntity
+import com.example.data.questionBank.QuestionRepository
+import com.example.data.repository.AppRepository
+import com.example.data.repository.QuestionBank
+import com.example.domain.model.AgeGroupTier
+import com.example.domain.model.DifficultyLevel
+import com.example.domain.model.Question
+import com.example.domain.model.QuestionAnswerResult
+import com.example.domain.model.QuizCategory
+import com.example.domain.model.QuizEvaluation
+import com.example.util.AudioHapticService
+import com.example.util.DailyNotificationHelper
+import com.example.util.DailyReminderScheduler
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+sealed interface ScreenDestination {
+    data object Splash : ScreenDestination
+    data object Registration : ScreenDestination
+    data object Home : ScreenDestination
+    data class Quiz(val category: QuizCategory, val isDailyChallenge: Boolean = false) : ScreenDestination
+    data class Result(val historyId: Long = 0) : ScreenDestination
+    data object Rewards : ScreenDestination
+    data object History : ScreenDestination
+    data object Settings : ScreenDestination
+    data object ProfileEdit : ScreenDestination
+}
+
+data class QuizSessionState(
+    val category: QuizCategory = QuizCategory.COMPREHENSIVE,
+    val isDailyChallenge: Boolean = false,
+    val questions: List<Question> = emptyList(),
+    val currentIndex: Int = 0,
+    val currentDifficulty: DifficultyLevel = DifficultyLevel.EASY,
+    val consecutiveCorrect: Int = 0,
+    val consecutiveWrong: Int = 0,
+    val highestDifficultyReached: DifficultyLevel = DifficultyLevel.EASY,
+    val remainingTimeSeconds: Int = 30,
+    val totalTimeForQuestion: Int = 30,
+    val isAnswerSubmitted: Boolean = false,
+    val selectedOptionIndex: Int? = null,
+    val isTimedOut: Boolean = false,
+    val results: List<QuestionAnswerResult> = emptyList(),
+    val totalScoreAccumulated: Int = 0,
+    val adaptiveMessage: String? = null,
+    val isQuizFinished: Boolean = false,
+    val evaluation: QuizEvaluation? = null,
+    val unlockedBadgesInThisSession: List<String> = emptyList()
+)
+
+class MainViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val repository = AppRepository.getInstance(application)
+    private val questionRepository = QuestionRepository.getInstance(application)
+    val audioHaptic = AudioHapticService(application)
+
+    val userProfile: StateFlow<UserProfileEntity?> = repository.userProfileFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val quizHistory: StateFlow<List<QuizHistoryEntity>> = repository.quizHistoryFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val challengeHistory: StateFlow<List<ChallengeHistoryEntity>> = repository.challengeHistoryFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val achievements: StateFlow<List<AchievementEntity>> = repository.achievementsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val mistakes: StateFlow<List<com.example.data.local.MistakeEntity>> = repository.mistakesFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val isDailyChallengeCompletedToday: StateFlow<Boolean> = combine(challengeHistory, userProfile) { challenges, profile ->
+        val today = AppRepository.getTodayDateString()
+        challenges.any { it.challengeDate == today } || profile?.lastDailyChallengeDate == today
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    private val _currentScreen = MutableStateFlow<ScreenDestination>(ScreenDestination.Splash)
+    val currentScreen: StateFlow<ScreenDestination> = _currentScreen.asStateFlow()
+
+    private val _quizState = MutableStateFlow(QuizSessionState())
+    val quizState: StateFlow<QuizSessionState> = _quizState.asStateFlow()
+
+    private var timerJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            repository.initDefaultDataIfNeeded()
+            // Schedule reminder if enabled
+            val profile = repository.getUserProfile()
+            if (profile?.isDailyReminderEnabled != false) {
+                DailyReminderScheduler.scheduleDailyReminder(getApplication())
+            }
+        }
+    }
+
+    fun navigateTo(destination: ScreenDestination) {
+        _currentScreen.value = destination
+    }
+
+    fun registerUser(name: String, birthYear: Int, birthMonth: Int, birthDay: Int) {
+        viewModelScope.launch {
+            repository.createOrUpdateProfile(
+                name = name.trim(),
+                birthYear = birthYear,
+                birthMonth = birthMonth,
+                birthDay = birthDay
+            )
+            DailyReminderScheduler.scheduleDailyReminder(getApplication())
+            _currentScreen.value = ScreenDestination.Home
+        }
+    }
+
+    fun updateSettings(sound: Boolean, vibration: Boolean, darkMode: Boolean, dailyReminder: Boolean = true) {
+        viewModelScope.launch {
+            repository.updateSettings(sound, vibration, darkMode, dailyReminder)
+            if (dailyReminder) {
+                DailyReminderScheduler.scheduleDailyReminder(getApplication())
+            } else {
+                DailyReminderScheduler.cancelDailyReminder(getApplication())
+            }
+        }
+    }
+
+    fun triggerTestNotification() {
+        DailyReminderScheduler.triggerTestNotification(getApplication())
+    }
+
+    fun playTestReminderSound() {
+        DailyNotificationHelper.playPreviewSound(getApplication())
+    }
+
+    fun resetProgress() {
+        viewModelScope.launch {
+            repository.resetProgress()
+        }
+    }
+
+    fun clearAllData() {
+        viewModelScope.launch {
+            repository.clearAllData()
+            _currentScreen.value = ScreenDestination.Registration
+        }
+    }
+
+    // ==========================================
+    // QUIZ FLOW & ADAPTIVE LOGIC
+    // ==========================================
+
+    fun startQuiz(category: QuizCategory, isDailyChallenge: Boolean = false) {
+        viewModelScope.launch {
+            val profile = userProfile.value
+            val userAge = profile?.calculatedAge ?: 10
+            val answeredSigs = repository.getAnsweredSignatures()
+
+            // Initial difficulty baseline according to user age group
+            val initialDifficulty = when (AgeGroupTier.fromAge(userAge)) {
+                AgeGroupTier.JUNIOR -> DifficultyLevel.EASY
+                AgeGroupTier.YOUNG -> DifficultyLevel.EASY
+                AgeGroupTier.INTERMEDIATE -> DifficultyLevel.MEDIUM
+                AgeGroupTier.ADVANCED -> DifficultyLevel.MEDIUM
+                AgeGroupTier.GENIUS -> DifficultyLevel.HARD
+            }
+
+            val sessionQuestions = if (isDailyChallenge) {
+                questionRepository.getDailyChallengeQuestions(
+                    userAge = userAge,
+                    initialDifficulty = initialDifficulty,
+                    excludedSignatures = answeredSigs
+                )
+            } else {
+                val questionsList = mutableListOf<Question>()
+                val askedIds = mutableSetOf<String>()
+                var currentDiff = initialDifficulty
+
+                for (i in 0 until 10) {
+                    val candidates = questionRepository.getCandidateQuestions(
+                        userAge = userAge,
+                        category = category,
+                        targetDifficulty = currentDiff,
+                        excludedIds = askedIds,
+                        excludedSignatures = answeredSigs
+                    )
+                    val picked = candidates.randomOrNull() ?: questionRepository.getAllQuestions().filter { !askedIds.contains(it.id) }.randomOrNull()
+                    if (picked != null) {
+                        questionsList.add(picked)
+                        askedIds.add(picked.id)
+                    }
+                    if (i == 3 && currentDiff == DifficultyLevel.EASY) currentDiff = DifficultyLevel.MEDIUM
+                    if (i == 6 && currentDiff == DifficultyLevel.MEDIUM) currentDiff = DifficultyLevel.HARD
+                }
+
+                if (questionsList.isEmpty()) {
+                    questionsList.addAll(questionRepository.getAllQuestions().take(10))
+                }
+                questionsList
+            }
+
+            val firstQuestion = sessionQuestions.firstOrNull() ?: QuestionBank.allQuestions.first()
+            val timeLimit = firstQuestion.difficulty.timeLimitSeconds
+
+            _quizState.value = QuizSessionState(
+                category = category,
+                isDailyChallenge = isDailyChallenge,
+                questions = sessionQuestions,
+                currentIndex = 0,
+                currentDifficulty = firstQuestion.difficulty,
+                highestDifficultyReached = firstQuestion.difficulty,
+                remainingTimeSeconds = timeLimit,
+                totalTimeForQuestion = timeLimit,
+                isAnswerSubmitted = false,
+                selectedOptionIndex = null,
+                isTimedOut = false,
+                results = emptyList(),
+                totalScoreAccumulated = 0,
+                adaptiveMessage = null,
+                isQuizFinished = false
+            )
+
+            _currentScreen.value = ScreenDestination.Quiz(category, isDailyChallenge)
+            startQuestionTimer()
+        }
+    }
+
+    fun startMistakesReviewQuiz() {
+        viewModelScope.launch {
+            val mistakesList: List<com.example.data.local.MistakeEntity> = repository.getMistakesList()
+            if (mistakesList.isEmpty()) {
+                startQuiz(QuizCategory.COMPREHENSIVE)
+                return@launch
+            }
+
+            val profile = userProfile.value
+            val userAge = profile?.calculatedAge ?: 10
+
+            val questionsList: List<Question> = mistakesList.take(10).map { m: com.example.data.local.MistakeEntity ->
+                val opts = m.optionsJoined.split("||")
+                val cat = try {
+                    QuizCategory.valueOf(m.categoryId)
+                } catch (_: Exception) {
+                    QuizCategory.COMPREHENSIVE
+                }
+                val diff = try {
+                    DifficultyLevel.valueOf(m.difficultyStr)
+                } catch (_: Exception) {
+                    DifficultyLevel.MEDIUM
+                }
+                Question(
+                    id = m.questionId,
+                    questionText = m.questionText,
+                    options = opts,
+                    correctIndex = m.correctIndex,
+                    explanation = m.explanation,
+                    category = cat,
+                    difficulty = diff,
+                    minAge = userAge - 2,
+                    maxAge = userAge + 5,
+                    subCategory = m.subCategory,
+                    source = "mistake_review"
+                ).shuffledOptions()
+            }
+
+            val firstQuestion = questionsList.firstOrNull() ?: QuestionBank.allQuestions.first()
+            val timeLimit = firstQuestion.difficulty.timeLimitSeconds
+
+            _quizState.value = QuizSessionState(
+                category = QuizCategory.COMPREHENSIVE,
+                isDailyChallenge = false,
+                questions = questionsList,
+                currentIndex = 0,
+                currentDifficulty = firstQuestion.difficulty,
+                highestDifficultyReached = firstQuestion.difficulty,
+                remainingTimeSeconds = timeLimit,
+                totalTimeForQuestion = timeLimit,
+                isAnswerSubmitted = false,
+                selectedOptionIndex = null,
+                isTimedOut = false,
+                results = emptyList(),
+                totalScoreAccumulated = 0,
+                adaptiveMessage = "🎯 اختبار مراجعة الأخطاء: فرصة ذهبية لإتقان الأسئلة السابقة!",
+                isQuizFinished = false
+            )
+
+            _currentScreen.value = ScreenDestination.Quiz(QuizCategory.COMPREHENSIVE, false)
+            startQuestionTimer()
+        }
+    }
+
+    private fun startQuestionTimer() {
+        timerJob?.cancel()
+        timerJob = viewModelScope.launch {
+            val totalTime = _quizState.value.totalTimeForQuestion
+            var remaining = totalTime
+
+            while (remaining > 0) {
+                delay(1000)
+                if (_quizState.value.isAnswerSubmitted) {
+                    return@launch
+                }
+                remaining--
+                val soundEnabled = userProfile.value?.isSoundEnabled ?: true
+                if (remaining in 1..4) {
+                    audioHaptic.playTimerWarningSound(soundEnabled)
+                }
+
+                _quizState.value = _quizState.value.copy(remainingTimeSeconds = remaining)
+            }
+
+            if (!_quizState.value.isAnswerSubmitted) {
+                handleTimeout()
+            }
+        }
+    }
+
+    private fun handleTimeout() {
+        val state = _quizState.value
+        if (state.isAnswerSubmitted || state.questions.isEmpty()) return
+
+        val currentQ = state.questions[state.currentIndex]
+        val soundEnabled = userProfile.value?.isSoundEnabled ?: true
+        val vibEnabled = userProfile.value?.isVibrationEnabled ?: true
+
+        audioHaptic.playWrongSound(soundEnabled)
+        audioHaptic.vibrateFailure(vibEnabled)
+
+        viewModelScope.launch {
+            repository.recordMistake(currentQ)
+            repository.recordAnsweredSignature(
+                com.example.data.generator.QuestionEngine.computeQuestionSignature(currentQ.questionText),
+                false
+            )
+        }
+
+        val resultRecord = QuestionAnswerResult(
+            question = currentQ,
+            selectedIndex = -1,
+            isCorrect = false,
+            timeSpentSeconds = state.totalTimeForQuestion,
+            basePoints = currentQ.difficulty.basePoints,
+            speedBonus = 0,
+            difficultyAtTime = state.currentDifficulty
+        )
+
+        val newConsecutiveWrong = state.consecutiveWrong + 1
+        var newDifficulty = state.currentDifficulty
+        var adaptiveMsg: String? = null
+
+        if (newConsecutiveWrong >= 2) {
+            newDifficulty = state.currentDifficulty.prevLevel()
+            adaptiveMsg = "💪 لا بأس، قمنا بتعديل الصعوبة لمساعدتك على التركيز!"
+        }
+
+        _quizState.value = state.copy(
+            isAnswerSubmitted = true,
+            isTimedOut = true,
+            selectedOptionIndex = null,
+            consecutiveCorrect = 0,
+            consecutiveWrong = newConsecutiveWrong,
+            currentDifficulty = newDifficulty,
+            adaptiveMessage = adaptiveMsg,
+            results = state.results + resultRecord
+        )
+    }
+
+    fun submitAnswer(optionIndex: Int) {
+        val state = _quizState.value
+        if (state.isAnswerSubmitted || state.questions.isEmpty()) return
+
+        timerJob?.cancel()
+
+        val currentQ = state.questions[state.currentIndex]
+        val isCorrect = (optionIndex == currentQ.correctIndex)
+        val timeSpent = (state.totalTimeForQuestion - state.remainingTimeSeconds).coerceAtLeast(1)
+
+        val soundEnabled = userProfile.value?.isSoundEnabled ?: true
+        val vibEnabled = userProfile.value?.isVibrationEnabled ?: true
+
+        // Speed bonus: up to 50% extra if answered quickly
+        val speedRatio = (state.remainingTimeSeconds.toFloat() / state.totalTimeForQuestion.toFloat()).coerceIn(0f, 1f)
+        val speedBonus = if (isCorrect) (currentQ.difficulty.basePoints * 0.5f * speedRatio).toInt() else 0
+        val earnedForQuestion = if (isCorrect) currentQ.difficulty.basePoints + speedBonus else 0
+
+        var newConsecutiveCorrect = state.consecutiveCorrect
+        var newConsecutiveWrong = state.consecutiveWrong
+        var newDifficulty = state.currentDifficulty
+        var adaptiveMsg: String? = null
+
+        viewModelScope.launch {
+            val sig = com.example.data.generator.QuestionEngine.computeQuestionSignature(currentQ.questionText)
+            repository.recordAnsweredSignature(sig, isCorrect)
+            if (isCorrect) {
+                repository.resolveMistake(currentQ.id)
+            } else {
+                repository.recordMistake(currentQ)
+            }
+        }
+
+        if (isCorrect) {
+            audioHaptic.playCorrectSound(soundEnabled)
+            audioHaptic.vibrateSuccess(vibEnabled)
+            newConsecutiveCorrect++
+            newConsecutiveWrong = 0
+
+            // 3 consecutive correct -> step up difficulty!
+            if (newConsecutiveCorrect >= 3) {
+                newDifficulty = state.currentDifficulty.nextLevel()
+                newConsecutiveCorrect = 0
+                audioHaptic.playLevelUpSound(soundEnabled)
+                audioHaptic.vibrateLevelUp(vibEnabled)
+                adaptiveMsg = "🔥 رائع ومبهر! سلسلة إجابات صحيحة، تم رفع مستوى التحدي!"
+            }
+        } else {
+            audioHaptic.playWrongSound(soundEnabled)
+            audioHaptic.vibrateFailure(vibEnabled)
+            newConsecutiveWrong++
+            newConsecutiveCorrect = 0
+
+            // 2 consecutive wrong -> step down difficulty
+            if (newConsecutiveWrong >= 2) {
+                newDifficulty = state.currentDifficulty.prevLevel()
+                newConsecutiveWrong = 0
+                adaptiveMsg = "💪 لا تقلق، قمنا بتعديل الصعوبة لتسهيل التحدي والتعلم!"
+            }
+        }
+
+        val highestDiff = if (newDifficulty.basePoints > state.highestDifficultyReached.basePoints) {
+            newDifficulty
+        } else {
+            state.highestDifficultyReached
+        }
+
+        val resultRecord = QuestionAnswerResult(
+            question = currentQ,
+            selectedIndex = optionIndex,
+            isCorrect = isCorrect,
+            timeSpentSeconds = timeSpent,
+            basePoints = currentQ.difficulty.basePoints,
+            speedBonus = speedBonus,
+            difficultyAtTime = state.currentDifficulty
+        )
+
+        _quizState.value = state.copy(
+            isAnswerSubmitted = true,
+            isTimedOut = false,
+            selectedOptionIndex = optionIndex,
+            consecutiveCorrect = newConsecutiveCorrect,
+            consecutiveWrong = newConsecutiveWrong,
+            currentDifficulty = newDifficulty,
+            highestDifficultyReached = highestDiff,
+            adaptiveMessage = adaptiveMsg,
+            totalScoreAccumulated = state.totalScoreAccumulated + earnedForQuestion,
+            results = state.results + resultRecord
+        )
+    }
+
+    fun nextQuestion() {
+        val state = _quizState.value
+        val nextIdx = state.currentIndex + 1
+
+        if (nextIdx < state.questions.size) {
+            val nextQ = state.questions[nextIdx]
+            val timeLimit = nextQ.difficulty.timeLimitSeconds
+
+            _quizState.value = state.copy(
+                currentIndex = nextIdx,
+                remainingTimeSeconds = timeLimit,
+                totalTimeForQuestion = timeLimit,
+                isAnswerSubmitted = false,
+                selectedOptionIndex = null,
+                isTimedOut = false,
+                adaptiveMessage = null
+            )
+            startQuestionTimer()
+        } else {
+            finishQuiz()
+        }
+    }
+
+    private fun finishQuiz() {
+        timerJob?.cancel()
+        val state = _quizState.value
+        val totalQuestions = state.questions.size
+        val correctCount = state.results.count { it.isCorrect }
+        val totalScore = state.totalScoreAccumulated
+        val speedBonusSum = state.results.sumOf { it.speedBonus }
+        val totalTime = state.results.sumOf { it.timeSpentSeconds }
+        val evaluation = QuizEvaluation.calculate(correctCount, totalQuestions)
+
+        val soundEnabled = userProfile.value?.isSoundEnabled ?: true
+        audioHaptic.playCelebrationSound(soundEnabled)
+
+        viewModelScope.launch {
+            val unlockedBadges = repository.recordQuizCompletion(
+                categoryName = state.category.titleAr,
+                categoryIcon = state.category.iconEmoji,
+                earnedScore = totalScore,
+                totalQuestions = totalQuestions,
+                correctCount = correctCount,
+                highestDifficulty = state.highestDifficultyReached.titleAr,
+                timeSpentSeconds = totalTime,
+                speedBonusTotal = speedBonusSum,
+                isDailyChallenge = state.isDailyChallenge
+            )
+
+            _quizState.value = state.copy(
+                isQuizFinished = true,
+                evaluation = evaluation,
+                unlockedBadgesInThisSession = unlockedBadges
+            )
+            _currentScreen.value = ScreenDestination.Result()
+        }
+    }
+}
