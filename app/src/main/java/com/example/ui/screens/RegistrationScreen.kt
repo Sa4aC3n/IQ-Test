@@ -155,6 +155,26 @@ fun RegistrationScreen(
                 modifier = Modifier.padding(horizontal = 12.dp)
             )
 
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Offline & Zero Cloud Assurance Pill
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f))
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(text = "🔒", fontSize = 14.sp)
+                    Spacer(modifier = Modifier.size(6.dp))
+                    Text(
+                        text = "محلي 100% • بدون تسجيل دخول • بدون سحابة",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+            }
+
             Spacer(modifier = Modifier.height(24.dp))
 
             // Name Input Card
