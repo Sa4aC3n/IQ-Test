@@ -1,10 +1,14 @@
 package com.example.data.questionBank
 
 import android.content.Context
+import com.example.data.generator.ArabicLanguageBank
 import com.example.data.generator.GeneralKnowledgeBank
+import com.example.data.generator.GeographyQuestionBank
+import com.example.data.generator.HistoryQuestionBank
 import com.example.data.generator.IslamicQuestionBank
 import com.example.data.generator.MemoryGenerator
 import com.example.data.generator.QuestionEngine
+import com.example.data.generator.ScienceQuestionBank
 import com.example.domain.model.DifficultyLevel
 import com.example.domain.model.Question
 import com.example.domain.model.QuizCategory
@@ -47,7 +51,15 @@ data class RawQuestion(
             else -> DifficultyLevel.MEDIUM
         }
 
-        val correctIndex = options.indexOf(correctAnswer).let { if (it >= 0) it else 0 }
+        val trimmedAnswer = correctAnswer.trim()
+        val foundIndex = options.indexOfFirst { it.trim().equals(trimmedAnswer, ignoreCase = true) }
+        val correctIndex = if (foundIndex >= 0) foundIndex else {
+            val normalizedTarget = trimmedAnswer.replace("[أإآ]".toRegex(), "ا").replace("ة", "ه").replace("ى", "ي")
+            val altIndex = options.indexOfFirst {
+                it.trim().replace("[أإآ]".toRegex(), "ا").replace("ة", "ه").replace("ى", "ي").equals(normalizedTarget, ignoreCase = true)
+            }
+            if (altIndex >= 0) altIndex else 0
+        }
 
         return Question(
             id = id,
@@ -98,10 +110,12 @@ class QuestionRepository(private val context: Context? = null) {
         }
 
         // Merge extra authenticated banks
-        val islamicList = IslamicQuestionBank.questions
-        val gkList = GeneralKnowledgeBank.questions
-        _domainQuestions.addAll(islamicList)
-        _domainQuestions.addAll(gkList)
+        _domainQuestions.addAll(IslamicQuestionBank.questions)
+        _domainQuestions.addAll(GeneralKnowledgeBank.questions)
+        _domainQuestions.addAll(ArabicLanguageBank.questions)
+        _domainQuestions.addAll(ScienceQuestionBank.questions)
+        _domainQuestions.addAll(HistoryQuestionBank.questions)
+        _domainQuestions.addAll(GeographyQuestionBank.questions)
     }
 
     private fun parseJson(jsonString: String) {

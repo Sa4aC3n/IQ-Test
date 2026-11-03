@@ -27,29 +27,25 @@ object QuestionEngine {
             QuizCategory.INTELLIGENCE -> IntelligenceGenerator.generate(userAge, difficulty)
             QuizCategory.MATH -> MathGenerator.generate(userAge, difficulty)
             QuizCategory.MEMORY -> MemoryGenerator.generate(userAge, difficulty)
-            QuizCategory.GEOGRAPHY -> {
-                if (Random.nextBoolean()) {
-                    GeneralKnowledgeBank.generateDynamicCapitalQuestion(difficulty, userAge)
-                } else {
-                    IntelligenceGenerator.generate(userAge, difficulty)
-                }
-            }
+            QuizCategory.ARABIC_LANG -> ArabicLanguageBank.generateDynamicVocabularyQuestion(difficulty, userAge)
+            QuizCategory.SCIENCE -> ScienceQuestionBank.generateDynamicScienceQuestion(difficulty, userAge)
+            QuizCategory.HISTORY -> HistoryQuestionBank.generateDynamicHistoryQuestion(difficulty, userAge)
+            QuizCategory.GEOGRAPHY -> GeographyQuestionBank.generateDynamicGeographyQuestion(difficulty, userAge)
+            QuizCategory.RELIGION -> IslamicQuestionBank.generateDynamicQuestion(difficulty, userAge)
+            QuizCategory.GENERAL -> GeneralKnowledgeBank.generateDynamicQuestion(difficulty, userAge)
             QuizCategory.COMPREHENSIVE -> {
                 val subCategories = listOf(
                     QuizCategory.INTELLIGENCE,
                     QuizCategory.MATH,
                     QuizCategory.MEMORY,
-                    QuizCategory.GEOGRAPHY
+                    QuizCategory.ARABIC_LANG,
+                    QuizCategory.SCIENCE,
+                    QuizCategory.HISTORY,
+                    QuizCategory.GEOGRAPHY,
+                    QuizCategory.RELIGION,
+                    QuizCategory.GENERAL
                 )
                 generateDynamicQuestion(subCategories.random(), userAge, difficulty)
-            }
-            else -> {
-                // Fallback to intelligence or math generator
-                if (Random.nextBoolean()) {
-                    IntelligenceGenerator.generate(userAge, difficulty)
-                } else {
-                    MathGenerator.generate(userAge, difficulty)
-                }
             }
         }
     }

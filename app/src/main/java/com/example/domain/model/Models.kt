@@ -245,11 +245,11 @@ data class Question(
 ) {
     fun shuffledOptions(): Question {
         if (options.size <= 1) return this
-        val correctOptionText = options.getOrNull(correctIndex) ?: options[0]
-        val shuffled = options.shuffled()
-        val newCorrectIndex = shuffled.indexOf(correctOptionText)
+        val indexedOptions = options.mapIndexed { idx, text -> idx to text }
+        val shuffled = indexedOptions.shuffled()
+        val newCorrectIndex = shuffled.indexOfFirst { it.first == correctIndex }
         return this.copy(
-            options = shuffled,
+            options = shuffled.map { it.second },
             correctIndex = if (newCorrectIndex >= 0) newCorrectIndex else 0
         )
     }

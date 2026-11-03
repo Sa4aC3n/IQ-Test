@@ -131,7 +131,8 @@ class MainActivity : ComponentActivity() {
                                     quizState = quizState,
                                     onSubmitAnswer = { optionIdx -> mainViewModel.submitAnswer(optionIdx) },
                                     onNextQuestion = { mainViewModel.nextQuestion() },
-                                    onExitQuiz = { mainViewModel.navigateTo(ScreenDestination.Home) }
+                                    onExitQuiz = { mainViewModel.navigateTo(ScreenDestination.Home) },
+                                    onSkipMemorization = { mainViewModel.completeMemorizationAndStartRecall() }
                                 )
                             }
 

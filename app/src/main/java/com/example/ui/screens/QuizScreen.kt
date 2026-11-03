@@ -71,7 +71,8 @@ fun QuizScreen(
     quizState: QuizSessionState,
     onSubmitAnswer: (optionIndex: Int) -> Unit,
     onNextQuestion: () -> Unit,
-    onExitQuiz: () -> Unit
+    onExitQuiz: () -> Unit,
+    onSkipMemorization: () -> Unit = {}
 ) {
     var showExitDialog by remember { mutableStateOf(false) }
 
@@ -272,152 +273,273 @@ fun QuizScreen(
                 }
             }
 
-            // Question Box Card
-            Card(
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+            // Memory Phase: Memorizing (Items visible, question/options hidden)
+            if (quizState.memoryPhase == com.example.ui.MemoryPhase.MEMORIZING && currentQuestion.memoryChallenge != null) {
+                val mem = currentQuestion.memoryChallenge
+                Card(
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
+                    ),
+                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)
                 ) {
-                    currentQuestion.memoryChallenge?.let { mem ->
-                        Card(
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 16.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(14.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    text = "🧠 ${mem.promptQuestion}",
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    textAlign = TextAlign.Center
-                                )
-                                Spacer(modifier = Modifier.height(10.dp))
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "🧠 تحدي الذاكرة العاملة: احفظ الآن!",
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.primary,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "احفظ العناصر التالية بدقة، ستختفي بعد ثوانٍ لاختبار سرعة استرجاعك!",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
 
-                                if (mem.memoryType == "position" && mem.gridPositionIndex != null) {
-                                    val posIdx = mem.gridPositionIndex
-                                    val icon = mem.itemsToMemorize.firstOrNull() ?: "⭐"
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(54.dp)
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .background(if (posIdx == 1) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceVariant),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(if (posIdx == 1) icon else "", fontSize = 22.sp)
-                                            }
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(54.dp)
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .background(if (posIdx == 0) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceVariant),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(if (posIdx == 0) icon else "", fontSize = 22.sp)
-                                            }
-                                        }
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(54.dp)
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .background(if (posIdx == 3) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceVariant),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(if (posIdx == 3) icon else "", fontSize = 22.sp)
-                                            }
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(54.dp)
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .background(if (posIdx == 2) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceVariant),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(if (posIdx == 2) icon else "", fontSize = 22.sp)
-                                            }
-                                        }
-                                    }
-                                } else {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.Center,
-                                        verticalAlignment = Alignment.CenterVertically
+                        if (mem.memoryType == "position" && mem.gridPositionIndex != null) {
+                            val posIdx = mem.gridPositionIndex
+                            val icon = mem.itemsToMemorize.firstOrNull() ?: "⭐"
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(60.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(if (posIdx == 1) MaterialTheme.colorScheme.primary.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surfaceVariant),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        mem.itemsToMemorize.forEach { item ->
-                                            Box(
-                                                modifier = Modifier
-                                                    .padding(horizontal = 4.dp, vertical = 2.dp)
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .background(MaterialTheme.colorScheme.surface)
-                                                    .padding(horizontal = 10.dp, vertical = 6.dp)
-                                            ) {
-                                                Text(
-                                                    text = item,
-                                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                                    fontSize = if (mem.memoryType == "number") 22.sp else 16.sp,
-                                                    color = MaterialTheme.colorScheme.onSurface
-                                                )
-                                            }
-                                        }
+                                        Text(if (posIdx == 1) icon else "", fontSize = 28.sp)
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .size(60.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(if (posIdx == 0) MaterialTheme.colorScheme.primary.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surfaceVariant),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(if (posIdx == 0) icon else "", fontSize = 28.sp)
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(60.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(if (posIdx == 3) MaterialTheme.colorScheme.primary.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surfaceVariant),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(if (posIdx == 3) icon else "", fontSize = 28.sp)
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .size(60.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(if (posIdx == 2) MaterialTheme.colorScheme.primary.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surfaceVariant),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(if (posIdx == 2) icon else "", fontSize = 28.sp)
+                                    }
+                                }
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                mem.itemsToMemorize.forEach { item ->
+                                    Box(
+                                        modifier = Modifier
+                                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(MaterialTheme.colorScheme.surface)
+                                            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                                    ) {
+                                        Text(
+                                            text = item,
+                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                            fontSize = if (mem.memoryType == "number") 24.sp else 18.sp,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
                                     }
                                 }
                             }
                         }
+
+                        Spacer(modifier = Modifier.height(20.dp))
+
+                        // Countdown Badge
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.primary)
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = "⏳ يختفي خلال: ${quizState.memoryCountdownRemaining} ثانية",
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        Button(
+                            onClick = onSkipMemorization,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                        ) {
+                            Text("🚀 حفظت المحتوى! اسألني الآن", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            } else {
+                // Question Box Card (Recalling Phase)
+                Card(
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        if (currentQuestion.memoryChallenge != null) {
+                            Box(
+                                modifier = Modifier
+                                    .padding(bottom = 12.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = "🧩 مرحلة الاسترجاع من الذاكرة",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = currentQuestion.questionText,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 20.sp,
+                                lineHeight = 30.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // 4 Option Buttons
+                currentQuestion.options.forEachIndexed { index, optionText ->
+                    val isSelected = (quizState.selectedOptionIndex == index)
+                    val isCorrectAnswer = (index == currentQuestion.correctIndex)
+                    val isSubmitted = quizState.isAnswerSubmitted
+
+                    val (bgColor, borderColor, textColor) = when {
+                        !isSubmitted && isSelected -> Triple(
+                            MaterialTheme.colorScheme.primaryContainer,
+                            MaterialTheme.colorScheme.primary,
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        isSubmitted && isCorrectAnswer -> Triple(
+                            SuccessGreenContainer,
+                            SuccessGreen,
+                            Color(0xFF065F46)
+                        )
+                        isSubmitted && isSelected && !isCorrectAnswer -> Triple(
+                            ErrorRedContainer,
+                            ErrorRed,
+                            Color(0xFF991B1B)
+                        )
+                        else -> Triple(
+                            MaterialTheme.colorScheme.surface,
+                            MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
+                            MaterialTheme.colorScheme.onSurface
+                        )
                     }
 
-                    Text(
-                        text = currentQuestion.questionText,
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp,
-                            lineHeight = 30.sp
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = bgColor),
+                        border = BorderStroke(if (isSubmitted && (isCorrectAnswer || isSelected)) 2.dp else 1.dp, borderColor),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 6.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable(enabled = !isSubmitted) {
+                                onSubmitAnswer(index)
+                            }
+                            .testTag("option_$index")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            // Letter Badge (أ ، ب ، ج ، د)
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(borderColor.copy(alpha = 0.2f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = optionLetters.getOrElse(index) { "${index + 1}" },
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = textColor
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.size(14.dp))
+
+                            Text(
+                                text = optionText,
+                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = textColor,
+                                modifier = Modifier.weight(1f)
+                            )
+
+                            // Status Icon on submit
+                            if (isSubmitted) {
+                                if (isCorrectAnswer) {
+                                    Icon(
+                                        imageVector = Icons.Default.CheckCircle,
+                                        contentDescription = "صحيح",
+                                        tint = SuccessGreen,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                } else if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "خاطئ",
+                                        tint = ErrorRed,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // 4 Option Buttons
-            currentQuestion.options.forEachIndexed { index, optionText ->
-                val isSelected = (quizState.selectedOptionIndex == index)
-                val isCorrectAnswer = (index == currentQuestion.correctIndex)
-                val isSubmitted = quizState.isAnswerSubmitted
-
-                val (bgColor, borderColor, textColor) = when {
-                    !isSubmitted && isSelected -> Triple(
-                        MaterialTheme.colorScheme.primaryContainer,
-                        MaterialTheme.colorScheme.primary,
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    isSubmitted && isCorrectAnswer -> Triple(
-                        SuccessGreenContainer,
-                        SuccessGreen,
-                        Color(0xFF065F46)
-                    )
-                    isSubmitted && isSelected && !isCorrectAnswer -> Triple(
-                        ErrorRedContainer,
-                        ErrorRed,
-                        Color(0xFF991B1B)
                     )
                     else -> Triple(
                         MaterialTheme.colorScheme.surface,
@@ -533,6 +655,15 @@ fun QuizScreen(
                                     text = "+${latestResult.basePoints} نقطة أساسية ${if (latestResult.speedBonus > 0) "+ ${latestResult.speedBonus} سرعة ⚡" else ""}",
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     color = Color(0xFF065F46)
+                                )
+                            }
+
+                            if (quizState.lastSpeedTitleAr.isNotBlank()) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = "${quizState.lastSpeedTitleAr} (زمن الاستجابة: ${String.format(java.util.Locale.US, "%.1f", quizState.lastResponseTimeMs / 1000f)} ثانية)",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = if (isCorrect) Color(0xFF047857) else MaterialTheme.colorScheme.primary
                                 )
                             }
 

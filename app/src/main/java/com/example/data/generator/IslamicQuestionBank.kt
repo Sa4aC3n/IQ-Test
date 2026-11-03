@@ -58,6 +58,17 @@ object IslamicQuestionBank {
         )
     }
 
+    fun generateDynamicQuestion(diff: DifficultyLevel, userAge: Int): Question {
+        val pool = questions.filter {
+            userAge in it.minAge..it.maxAge || (userAge >= 18 && it.minAge <= userAge)
+        }.ifEmpty { questions }
+        return pool.random().shuffledOptions().copy(
+            id = "gen_isl_${java.util.UUID.randomUUID()}",
+            difficulty = diff,
+            source = "generated"
+        )
+    }
+
     private fun q(
         id: String,
         text: String,

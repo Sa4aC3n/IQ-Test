@@ -41,6 +41,11 @@ sealed interface ScreenDestination {
     data object ProfileEdit : ScreenDestination
 }
 
+enum class MemoryPhase {
+    MEMORIZING, // Displaying items to memorize
+    RECALLING   // Items hidden, question & answers active
+}
+
 data class QuizSessionState(
     val category: QuizCategory = QuizCategory.COMPREHENSIVE,
     val isDailyChallenge: Boolean = false,
@@ -60,7 +65,15 @@ data class QuizSessionState(
     val adaptiveMessage: String? = null,
     val isQuizFinished: Boolean = false,
     val evaluation: QuizEvaluation? = null,
-    val unlockedBadgesInThisSession: List<String> = emptyList()
+    val unlockedBadgesInThisSession: List<String> = emptyList(),
+    val memoryPhase: MemoryPhase = MemoryPhase.RECALLING,
+    val memoryCountdownRemaining: Int = 0,
+    val memoryTotalCountdown: Int = 0,
+    val questionStartTimestampMs: Long = 0L,
+    val lastResponseTimeMs: Long = 0L,
+    val lastSpeedTitleAr: String = "",
+    val averageResponseTimeSeconds: Float = 0f,
+    val rapidRetrievalCount: Int = 0
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -195,13 +208,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         excludedIds = askedIds,
                         excludedSignatures = answeredSigs
                     )
-                    val picked = candidates.randomOrNull() ?: questionRepository.getAllQuestions().filter { !askedIds.contains(it.id) }.randomOrNull()
-                    if (picked != null) {
-                        questionsList.add(picked)
-                        askedIds.add(picked.id)
-                    }
-                    if (i == 3 && currentDiff == DifficultyLevel.EASY) currentDiff = DifficultyLevel.MEDIUM
-                    if (i == 6 && currentDiff == DifficultyLevel.MEDIUM) currentDiff = DifficultyLevel.HARD
+                    val picked = candidates.randomOrNull() 
+                        ?: com.example.data.generator.QuestionEngine.generateDynamicQuestion(category, userAge, currentDiff)
+                    questionsList.add(picked)
+                    askedIds.add(picked.id)
                 }
 
                 if (questionsList.isEmpty()) {
@@ -228,7 +238,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 results = emptyList(),
                 totalScoreAccumulated = 0,
                 adaptiveMessage = null,
-                isQuizFinished = false
+                isQuizFinished = false,
+                questionStartTimestampMs = System.currentTimeMillis()
             )
 
             _currentScreen.value = ScreenDestination.Quiz(category, isDailyChallenge)
@@ -302,9 +313,59 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun startQuestionTimer() {
         timerJob?.cancel()
+        val state = _quizState.value
+        val currentQ = state.questions.getOrNull(state.currentIndex) ?: return
+        val memChallenge = currentQ.memoryChallenge
+
+        if (memChallenge != null && currentQ.type == "memory_interactive") {
+            // Phase 1: Memorization countdown
+            val memDuration = memChallenge.displayDurationSeconds.coerceAtLeast(3)
+            _quizState.value = state.copy(
+                memoryPhase = MemoryPhase.MEMORIZING,
+                memoryCountdownRemaining = memDuration,
+                memoryTotalCountdown = memDuration
+            )
+            timerJob = viewModelScope.launch {
+                var memRemaining = memDuration
+                while (memRemaining > 0) {
+                    delay(1000)
+                    memRemaining--
+                    _quizState.value = _quizState.value.copy(memoryCountdownRemaining = memRemaining)
+                }
+                completeMemorizationAndStartRecall()
+            }
+        } else {
+            _quizState.value = state.copy(
+                memoryPhase = MemoryPhase.RECALLING,
+                questionStartTimestampMs = System.currentTimeMillis()
+            )
+            startRecallTimer()
+        }
+    }
+
+    fun completeMemorizationAndStartRecall() {
+        timerJob?.cancel()
+        val state = _quizState.value
+        val currentQ = state.questions.getOrNull(state.currentIndex) ?: return
+        val timeLimit = currentQ.difficulty.timeLimitSeconds
+
+        _quizState.value = state.copy(
+            memoryPhase = MemoryPhase.RECALLING,
+            remainingTimeSeconds = timeLimit,
+            totalTimeForQuestion = timeLimit,
+            questionStartTimestampMs = System.currentTimeMillis()
+        )
+        startRecallTimer()
+    }
+
+    private fun startRecallTimer() {
+        timerJob?.cancel()
         timerJob = viewModelScope.launch {
+            if (_quizState.value.questionStartTimestampMs == 0L) {
+                _quizState.value = _quizState.value.copy(questionStartTimestampMs = System.currentTimeMillis())
+            }
             val totalTime = _quizState.value.totalTimeForQuestion
-            var remaining = totalTime
+            var remaining = _quizState.value.remainingTimeSeconds
 
             while (remaining > 0) {
                 delay(1000)
@@ -364,6 +425,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             adaptiveMsg = "💪 لا بأس، قمنا بتعديل الصعوبة لمساعدتك على التركيز!"
         }
 
+        val updatedResults = state.results + resultRecord
+        val avgSec = if (updatedResults.isNotEmpty()) updatedResults.map { it.timeSpentSeconds }.average().toFloat() else 0f
+
         _quizState.value = state.copy(
             isAnswerSubmitted = true,
             isTimedOut = true,
@@ -372,7 +436,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             consecutiveWrong = newConsecutiveWrong,
             currentDifficulty = newDifficulty,
             adaptiveMessage = adaptiveMsg,
-            results = state.results + resultRecord
+            results = updatedResults,
+            averageResponseTimeSeconds = avgSec,
+            lastSpeedTitleAr = "⏱️ انتهى الوقت المحدد"
         )
     }
 
@@ -385,6 +451,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val currentQ = state.questions[state.currentIndex]
         val isCorrect = (optionIndex == currentQ.correctIndex)
         val timeSpent = (state.totalTimeForQuestion - state.remainingTimeSeconds).coerceAtLeast(1)
+
+        val now = System.currentTimeMillis()
+        val startMs = state.questionStartTimestampMs
+        val responseMs = if (startMs > 0L) (now - startMs).coerceAtLeast(150L) else (timeSpent * 1000L)
+        val speedTitle = when {
+            responseMs < 2500L -> "⚡ استرجاع فائق (خارق)"
+            responseMs < 5000L -> "🚀 سرعة بديهة ممتازة"
+            responseMs < 10000L -> "🧠 استرجاع تحليلي متزن"
+            else -> "⏱️ تفكير متأنٍ"
+        }
+        val isRapid = (responseMs < 3500L)
 
         val soundEnabled = userProfile.value?.isSoundEnabled ?: true
         val vibEnabled = userProfile.value?.isVibrationEnabled ?: true
@@ -453,6 +530,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             difficultyAtTime = state.currentDifficulty
         )
 
+        val updatedResults = state.results + resultRecord
+        val avgSec = updatedResults.map { it.timeSpentSeconds }.average().toFloat()
+        val newRapidCount = state.rapidRetrievalCount + if (isCorrect && isRapid) 1 else 0
+
         _quizState.value = state.copy(
             isAnswerSubmitted = true,
             isTimedOut = false,
@@ -463,7 +544,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             highestDifficultyReached = highestDiff,
             adaptiveMessage = adaptiveMsg,
             totalScoreAccumulated = state.totalScoreAccumulated + earnedForQuestion,
-            results = state.results + resultRecord
+            results = updatedResults,
+            lastResponseTimeMs = responseMs,
+            lastSpeedTitleAr = speedTitle,
+            averageResponseTimeSeconds = avgSec,
+            rapidRetrievalCount = newRapidCount
         )
     }
 
@@ -482,7 +567,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 isAnswerSubmitted = false,
                 selectedOptionIndex = null,
                 isTimedOut = false,
-                adaptiveMessage = null
+                adaptiveMessage = null,
+                questionStartTimestampMs = System.currentTimeMillis()
             )
             startQuestionTimer()
         } else {

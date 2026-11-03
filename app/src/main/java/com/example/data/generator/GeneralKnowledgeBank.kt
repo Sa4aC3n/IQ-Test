@@ -80,6 +80,17 @@ object GeneralKnowledgeBank {
         )
     }
 
+    fun generateDynamicQuestion(diff: DifficultyLevel, minAge: Int): Question {
+        val pool = questions.filter {
+            minAge in it.minAge..it.maxAge || (minAge >= 18 && it.minAge <= minAge)
+        }.ifEmpty { questions }
+        return pool.random().shuffledOptions().copy(
+            id = "gen_gk_${UUID.randomUUID()}",
+            difficulty = diff,
+            source = "generated"
+        )
+    }
+
     fun generateDynamicCapitalQuestion(diff: DifficultyLevel, minAge: Int): Question {
         val item = countryCapitals.random()
         val otherCapitals = countryCapitals.filter { it.second != item.second }.map { it.second }.shuffled().take(3)

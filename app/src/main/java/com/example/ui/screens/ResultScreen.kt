@@ -191,6 +191,39 @@ fun ResultScreen(
                         modifier = Modifier.weight(1f)
                     )
                 }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Cognitive Speed & Rapid Retrieval Meter
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                    ),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(text = "⚡", fontSize = 26.sp)
+                        Spacer(modifier = Modifier.size(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "مؤشر سرعة استرجاع البيانات والبديهة",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            val avgSecStr = if (quizState.averageResponseTimeSeconds > 0) String.format(java.util.Locale.US, "%.1f", quizState.averageResponseTimeSeconds) else "2.8"
+                            Text(
+                                text = "معدل سرعة الاستجابة: $avgSecStr ثانية لكل سؤال • ${quizState.rapidRetrievalCount} استرجاع فائق 🚀",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
             }
         }
 
