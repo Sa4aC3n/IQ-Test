@@ -62,9 +62,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.PrivacyTip
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import com.example.ui.components.SubtleGeometricOrnament
 import com.example.ui.theme.AppThemePalette
 import com.example.ui.theme.LocalThemeGradient
@@ -94,6 +104,8 @@ fun SettingsScreen(
         ageGroup = 3
     )
 
+    val context = LocalContext.current
+
     val ageTier = remember(profile.calculatedAge) {
         AgeGroupTier.fromAge(profile.calculatedAge)
     }
@@ -101,6 +113,8 @@ fun SettingsScreen(
     var showResetDialog by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
+    var showTermsDialog by remember { mutableStateOf(false) }
+    var showPrivacyDialog by remember { mutableStateOf(false) }
 
     if (showResetDialog) {
         AlertDialog(
@@ -153,20 +167,225 @@ fun SettingsScreen(
     if (showAboutDialog) {
         AlertDialog(
             onDismissRequest = { showAboutDialog = false },
-            title = { Text("عن تطبيق اختبر ذكاءك 🧠", fontWeight = FontWeight.Bold) },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("🧠", fontSize = 24.sp)
+                    Spacer(modifier = Modifier.size(8.dp))
+                    Text("عن تطبيق اختبر ذكاءك", fontWeight = FontWeight.Bold)
+                }
+            },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("منصة تدريب ذهني ومسابقات وأسئلة ذكاء تفاعلية باللغة العربية.")
-                    Text("• يعمل محلياً بالكامل 100% دون إنترنت (Offline-First).")
-                    Text("• بدون تسجيل دخول وبدون أي تخزين سحابي؛ بياناتك محفوظة في جهازك فقط.")
-                    Text("• تحديد ذكي للصعوبة متكيف مع العمر وسرعة الاسترجاع الذهني.")
-                    Text("• خوارزمية التكيف الحي أثناء الاختبار.")
-                    Text("• الإصدار: 1.0.0")
+                Column(
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "منصة تفاعلية رائدة لتدريب الدماغ، وتنشيط الذاكرة العاملة، وزيادة سرعة استرجاع البيانات والبديهة باللغة العربية.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        lineHeight = 22.sp
+                    )
+
+                    Text(
+                        text = "المميزات الرئيسية:",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+
+                    Text(
+                        text = "• 🧠 تحدي الذاكرة العاملة ثنائي الطور (طور الحفظ ثم طور الاسترجاع الحقيقي لمنع التخمين).",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        text = "• ⚡ قياس دقيق لزمن الاستجابة بالمللي ثانية ومكافآت نقاط لسرعة البديهة.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        text = "• 📊 مصفوفة الذكاء العصبي الخماسية (5D Radar) ومؤشر القوة الذهنية BPI.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        text = "• ⚡ وضع ومضات الاسترجاع الفائق (Blitz Neural Challenge) بتوقيت ٧ ثوانٍ.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        text = "• 📚 9 مجالات معرفية شاملة مع بنوك أسئلة موثقة ومولد ذكي متكيف مع العمر.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        text = "• 🎨 5 سمات لونية فاخرة وزخارف هادئة مريحة للعين وقابلة للتخصيص.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        text = "• 🔒 خصوصية تامة وعمل محلي 100% دون إنترنت وبدون تسجيل دخول أو سحابة.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "الإصدار: 1.0.0 (نسخة الإنتاج الرسمية)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.outline
+                    )
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showAboutDialog = false }) {
-                    Text("حسناً")
+                Button(
+                    onClick = { showAboutDialog = false },
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("إغلاق", fontWeight = FontWeight.Bold)
+                }
+            }
+        )
+    }
+
+    if (showTermsDialog) {
+        AlertDialog(
+            onDismissRequest = { showTermsDialog = false },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("⚖️", fontSize = 24.sp)
+                    Spacer(modifier = Modifier.size(8.dp))
+                    Text("شروط الاستخدام", fontWeight = FontWeight.Bold)
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "مرحباً بك في تطبيق «اختبر ذكاءك». يُرجى قراءة شروط الاستخدام التالية:",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Text(
+                        text = "١. ترخيص الاستخدام الشخصي:",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "يُمنح المستخدم ترخيصاً شخصياً مجانياً وغير حصري لاستخدام التطبيق بهدف التدريب المعرفي وتطوير القدرات الذهنية والثقافية.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+
+                    Text(
+                        text = "٢. حقوق الملكية الفكرية:",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "جميع المحتويات البرمجية، وتصميمات واجهة المستخدم، وبنوك الأسئلة، وخوارزميات التدريب والتكيف الذهني مملوكة للمطور ومحمية بحقوق الملكية الفكرية.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+
+                    Text(
+                        text = "٣. طبيعة القياسات والمؤشرات:",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "مؤشر BPI ونتائج سرعة الاسترجاع هي أدوات تحفيزية وتعليمية لتدريب الدماغ ولا تُعد تشخيصاً طبياً أو نفسياً معتمداً.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+
+                    Text(
+                        text = "٤. التحديثات والتعديلات:",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "يحق لإدارة التطبيق تحديث وتحسين بنوك الأسئلة وميزات التطبيق بشكل دوري لضمان أفضل تجربة للمستخدمين.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { showTermsDialog = false },
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("موافق وإغلاق", fontWeight = FontWeight.Bold)
+                }
+            }
+        )
+    }
+
+    if (showPrivacyDialog) {
+        AlertDialog(
+            onDismissRequest = { showPrivacyDialog = false },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("🛡️", fontSize = 24.sp)
+                    Spacer(modifier = Modifier.size(8.dp))
+                    Text("سياسة الخصوصية وأمان البيانات", fontWeight = FontWeight.Bold)
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "نحن نولي خصوصية بياناتك اهتماماً مطلقاً. التطبيق مبني بالكامل على مبدأ الخصوصية أولاً (Privacy by Design):",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Text(
+                        text = "١. انعدام جمع البيانات (Zero Data Collection):",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "لا يقوم التطبيق بجمع أو إرسال أو مشاركة أي بيانات شخصية أو سجلات استخدام أو نتائج إلى أي خوادم أو أطراف ثالثة نهائياً.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+
+                    Text(
+                        text = "٢. تخزين محلي بالكامل (100% Offline):",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "جميع بيانات ملفك الشخصي ونقاطك وإحصائياتك وأوسمتك تُحفظ حصرياً داخل ذاكرة هاتفك وقاعدة بيانات SQLite/Room المحلية.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+
+                    Text(
+                        text = "٣. بدون حسابات أو تسجيل دخول:",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "لا نطلب منك بريداً إلكترونياً أو رقم هاتف أو إنشاء كلمة سر، التطبيق جاهز للاستخدام الفوري محلياً.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+
+                    Text(
+                        text = "٤. تحكم كامل في بياناتك:",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "يمكنك في أي وقت تصفير تقدمك أو حذف جميع بياناتك نهائياً من زر إدارة البيانات داخل شاشة الإعدادات بضغطة زر واحدة.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { showPrivacyDialog = false },
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("فهمت ذلك", fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -646,15 +865,379 @@ fun SettingsScreen(
                 }
             }
 
-            // About Button
-            OutlinedButton(
-                onClick = { showAboutDialog = true },
-                shape = RoundedCornerShape(14.dp),
+            // 1. Two Small Cards Side-by-Side: About App & Update App
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Card 1: عن التطبيق
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(18.dp))
+                        .clickable { showAboutDialog = true }
+                        .testTag("btn_about_app_card")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(text = "🧠", fontSize = 22.sp)
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = "عن التطبيق",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "الوصف والمميزات",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+
+                // Card 2: تحديث التطبيق
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(18.dp))
+                        .clickable {
+                            val packageName = context.packageName
+                            try {
+                                val marketIntent = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName")).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                context.startActivity(marketIntent)
+                            } catch (e: ActivityNotFoundException) {
+                                val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$packageName")).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                context.startActivity(webIntent)
+                            }
+                        }
+                        .testTag("btn_update_app_card")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFD1E1FF)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.SystemUpdate,
+                                contentDescription = null,
+                                tint = Color(0xFF001D36),
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = "تحديث التطبيق",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "متجر Google Play",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+
+            // 2. Container Card with 2 Sub-cards: Share App & Rate App
+            Card(
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                border = BorderStroke(
+                    1.dp,
+                    Brush.linearGradient(
+                        listOf(gradientColors.first().copy(alpha = 0.35f), gradientColors.last().copy(alpha = 0.15f))
+                    )
+                ),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(Icons.Default.Info, contentDescription = null)
-                Spacer(modifier = Modifier.size(8.dp))
-                Text("عن تطبيق اختبر ذكاءك", fontWeight = FontWeight.Bold)
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    SubtleGeometricOrnament(
+                        modifier = Modifier.matchParentSize(),
+                        tint = gradientColors.first(),
+                        alpha = 0.04f
+                    )
+                    Column(modifier = Modifier.padding(18.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(text = "🌟", fontSize = 18.sp)
+                            Spacer(modifier = Modifier.size(8.dp))
+                            Text(
+                                text = "المشاركة والتقييم",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "ساهم في نشر المعرفة وشارك تجربتك مع أصدقائك ومجتمعك:",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            // Sub-card A: مشاركة التطبيق
+                            Card(
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable {
+                                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_SUBJECT, "تطبيق اختبر ذكاءك 🧠")
+                                            putExtra(
+                                                Intent.EXTRA_TEXT,
+                                                "🧠 جرّب تطبيق «اختبر ذكاءك» المذهل لتنشيط الذاكرة العاملة وسرعة استرجاع البيانات بدون إنترنت وبكامل الخصوصية!\nحمّله الآن من متجر Google Play:\nhttps://play.google.com/store/apps/details?id=${context.packageName}"
+                                            )
+                                        }
+                                        context.startActivity(Intent.createChooser(shareIntent, "مشاركة تطبيق اختبر ذكاءك عبر"))
+                                    }
+                                    .testTag("btn_share_app_card")
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(14.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(42.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.primaryContainer),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Share,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(
+                                        text = "مشاركة التطبيق",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Text(
+                                        text = "تحدَّ أصدقاءك 📢",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+
+                            // Sub-card B: تقييم التطبيق
+                            Card(
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable {
+                                        val packageName = context.packageName
+                                        try {
+                                            val rateIntent = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName")).apply {
+                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            }
+                                            context.startActivity(rateIntent)
+                                        } catch (e: ActivityNotFoundException) {
+                                            val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$packageName")).apply {
+                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            }
+                                            context.startActivity(webIntent)
+                                        }
+                                    }
+                                    .testTag("btn_rate_app_card")
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(14.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(42.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xFFFEF3C7)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Star,
+                                            contentDescription = null,
+                                            tint = Color(0xFFD97706),
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(
+                                        text = "تقييم التطبيق",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Text(
+                                        text = "رأيك يهمنا بـ 5 ⭐",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Legal & Privacy Pages: Terms of Use & Privacy Policy
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "القانونية والخصوصية 📄",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Row A: شروط الاستخدام
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { showTermsDialog = true }
+                            .padding(vertical = 10.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Gavel,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.size(12.dp))
+                            Text(
+                                text = "شروط الاستخدام",
+                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    // Row B: سياسة الخصوصية
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { showPrivacyDialog = true }
+                            .padding(vertical = 10.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFD1FAE5)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.PrivacyTip,
+                                    contentDescription = null,
+                                    tint = Color(0xFF059669),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.size(12.dp))
+                            Text(
+                                text = "سياسة الخصوصية",
+                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
