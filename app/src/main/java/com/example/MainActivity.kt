@@ -73,8 +73,9 @@ class MainActivity : ComponentActivity() {
             }
 
             val isDarkTheme = userProfile?.isDarkMode ?: isSystemInDarkTheme()
+            val currentPaletteId = userProfile?.themePaletteId ?: "cosmic_violet"
 
-            EkhtabirZakaakTheme(darkTheme = isDarkTheme) {
+            EkhtabirZakaakTheme(paletteId = currentPaletteId, darkTheme = isDarkTheme) {
                 // Ensure RTL Layout for Arabic UI
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     Surface(modifier = Modifier.fillMaxSize()) {
@@ -118,6 +119,9 @@ class MainActivity : ComponentActivity() {
                                     currentScreen = currentScreen,
                                     onStartQuiz = { category, isDaily ->
                                         mainViewModel.startQuiz(category, isDaily)
+                                    },
+                                    onStartBlitzQuiz = {
+                                        mainViewModel.startBlitzQuiz()
                                     },
                                     onStartMistakesReview = {
                                         mainViewModel.startMistakesReviewQuiz()
@@ -176,6 +180,9 @@ class MainActivity : ComponentActivity() {
                                     onNavigateToEditProfile = { mainViewModel.navigateTo(ScreenDestination.ProfileEdit) },
                                     onUpdateSettings = { sound, vib, dark, dailyReminder ->
                                         mainViewModel.updateSettings(sound, vib, dark, dailyReminder)
+                                    },
+                                    onSelectThemePalette = { paletteId ->
+                                        mainViewModel.selectThemePalette(paletteId)
                                     },
                                     onTestNotification = { mainViewModel.triggerTestNotification() },
                                     onPlayReminderSound = { mainViewModel.playTestReminderSound() },

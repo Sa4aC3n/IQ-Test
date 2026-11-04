@@ -25,7 +25,8 @@ data class UserProfileEntity(
     val isSoundEnabled: Boolean = true,
     val isVibrationEnabled: Boolean = true,
     val isDarkMode: Boolean = false,
-    val isDailyReminderEnabled: Boolean = true
+    val isDailyReminderEnabled: Boolean = true,
+    val themePaletteId: String = "cosmic_violet"
 )
 
 @Entity(tableName = "quiz_history")

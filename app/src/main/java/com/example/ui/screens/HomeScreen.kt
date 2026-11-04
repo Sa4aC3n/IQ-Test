@@ -61,8 +61,11 @@ import com.example.data.repository.AppRepository
 import com.example.domain.model.AgeGroupTier
 import com.example.domain.model.QuizCategory
 import com.example.ui.ScreenDestination
+import com.example.ui.components.CognitiveRadarMatrix
 import com.example.ui.components.StatBadge
+import com.example.ui.components.SubtleGeometricOrnament
 import com.example.ui.theme.GoldYellow
+import com.example.ui.theme.LocalThemeGradient
 import com.example.ui.theme.SuccessGreen
 
 @Composable
@@ -72,6 +75,7 @@ fun HomeScreen(
     mistakesCount: Int = 0,
     currentScreen: ScreenDestination,
     onStartQuiz: (category: QuizCategory, isDaily: Boolean) -> Unit,
+    onStartBlitzQuiz: () -> Unit = {},
     onStartMistakesReview: () -> Unit = {},
     onNavigateTab: (ScreenDestination) -> Unit
 ) {
@@ -187,135 +191,150 @@ fun HomeScreen(
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(20.dp)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            // Avatar with Age Group emoji
-                            Box(
-                                modifier = Modifier
-                                    .size(54.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(ageTier.badgeColor).copy(alpha = 0.2f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(text = ageTier.iconEmoji, fontSize = 28.sp)
-                            }
-
-                            Spacer(modifier = Modifier.size(12.dp))
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "مرحباً، ${profile.name} 👋",
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = "${profile.calculatedAge} سنة • ",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        text = ageTier.titleAr,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = Color(ageTier.badgeColor)
-                                    )
-                                }
-                            }
-
-                            // Streak Pill (Professional Polish Lilac Pill)
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(MaterialTheme.colorScheme.primaryContainer)
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Default.LocalFireDepartment,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.size(4.dp))
-                                    Text(
-                                        text = "${profile.currentStreakDays} يوم",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        // Level & XP Bar
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = levelTitle,
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = "${profile.totalPoints} / $maxPts نقطة",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        LinearProgressIndicator(
-                            progress = { levelFraction },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(8.dp)
-                                .clip(RoundedCornerShape(6.dp)),
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        SubtleGeometricOrnament(
+                            modifier = Modifier.matchParentSize(),
+                            tint = MaterialTheme.colorScheme.primary,
+                            alpha = 0.05f
                         )
+                        Column(modifier = Modifier.padding(20.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                // Avatar with Age Group emoji
+                                Box(
+                                    modifier = Modifier
+                                        .size(54.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(ageTier.badgeColor).copy(alpha = 0.2f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(text = ageTier.iconEmoji, fontSize = 28.sp)
+                                }
 
-                        Spacer(modifier = Modifier.height(16.dp))
+                                Spacer(modifier = Modifier.size(12.dp))
 
-                        // Stats Summary Row (Professional Tinted Cards)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            StatBadge(
-                                icon = "⭐",
-                                title = "النقاط",
-                                value = "${profile.totalPoints}",
-                                backgroundColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.weight(1f)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "مرحباً، ${profile.name} 👋",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = "${profile.calculatedAge} سنة • ",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Text(
+                                            text = ageTier.titleAr,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = Color(ageTier.badgeColor)
+                                        )
+                                    }
+                                }
+
+                                // Streak Pill (Professional Polish Lilac Pill)
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(MaterialTheme.colorScheme.primaryContainer)
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = Icons.Default.LocalFireDepartment,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.size(4.dp))
+                                        Text(
+                                            text = "${profile.currentStreakDays} يوم",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            // Level & XP Bar
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = levelTitle,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = "${profile.totalPoints} / $maxPts نقطة",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            LinearProgressIndicator(
+                                progress = { levelFraction },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(6.dp)),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant
                             )
-                            StatBadge(
-                                icon = "🎮",
-                                title = "الاختبارات",
-                                value = "${profile.quizzesCompleted}",
-                                backgroundColor = Color(0xFFD1E1FF),
-                                contentColor = Color(0xFF001D36),
-                                modifier = Modifier.weight(1f)
-                            )
-                            StatBadge(
-                                icon = "🏆",
-                                title = "أعلى رقم",
-                                value = "${profile.bestScore}",
-                                backgroundColor = Color(0xFFFEF3C7),
-                                contentColor = Color(0xFF78350F),
-                                modifier = Modifier.weight(1f)
-                            )
+
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            // Stats Summary Row (Professional Tinted Cards)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                StatBadge(
+                                    icon = "⭐",
+                                    title = "النقاط",
+                                    value = "${profile.totalPoints}",
+                                    backgroundColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                StatBadge(
+                                    icon = "🎮",
+                                    title = "الاختبارات",
+                                    value = "${profile.quizzesCompleted}",
+                                    backgroundColor = Color(0xFFD1E1FF),
+                                    contentColor = Color(0xFF001D36),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                StatBadge(
+                                    icon = "🏆",
+                                    title = "أعلى رقم",
+                                    value = "${profile.bestScore}",
+                                    backgroundColor = Color(0xFFFEF3C7),
+                                    contentColor = Color(0xFF78350F),
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
                         }
                     }
                 }
+            }
+
+            // Futuristic 5D Cognitive Radar Matrix
+            item(span = { GridItemSpan(2) }) {
+                CognitiveRadarMatrix(
+                    userProfile = profile,
+                    mistakesCount = mistakesCount
+                )
             }
 
             // Daily Challenge Card & Encouragement Section
@@ -487,6 +506,90 @@ fun HomeScreen(
                             tint = Color.White,
                             modifier = Modifier.size(28.dp)
                         )
+                    }
+                }
+            }
+
+            // Futuristic Blitz Neural Challenge Card
+            item(span = { GridItemSpan(2) }) {
+                val gradientColors = LocalThemeGradient.current
+                Card(
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = androidx.compose.foundation.BorderStroke(
+                        width = 1.5.dp,
+                        brush = Brush.linearGradient(
+                            listOf(Color(0xFFF59E0B), gradientColors.first())
+                        )
+                    ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(22.dp))
+                        .clickable { onStartBlitzQuiz() }
+                        .testTag("blitz_quiz_button")
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        SubtleGeometricOrnament(
+                            modifier = Modifier.matchParentSize(),
+                            tint = Color(0xFFF59E0B),
+                            alpha = 0.05f
+                        )
+                        Row(
+                            modifier = Modifier.padding(18.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(50.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFFEF3C7)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(text = "⚡", fontSize = 26.sp)
+                            }
+
+                            Spacer(modifier = Modifier.size(14.dp))
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = "ومضات الاسترجاع الفائق",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Spacer(modifier = Modifier.size(6.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(Color(0xFFFEF3C7))
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(
+                                            text = "سرعة قصوى ٧ث",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = Color(0xFFB45309)
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "تحدي عصبي متقدم: استرجع الإجابة الصحيحة في أقل من ٧ ثوانٍ لتشغيل البديهة الخاطفة!",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.size(8.dp))
+
+                            Button(
+                                onClick = onStartBlitzQuiz,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706))
+                            ) {
+                                Text("انطلق ⚡", color = Color.White, fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
                 }
             }

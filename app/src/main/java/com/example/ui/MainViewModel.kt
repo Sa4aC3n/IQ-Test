@@ -73,7 +73,9 @@ data class QuizSessionState(
     val lastResponseTimeMs: Long = 0L,
     val lastSpeedTitleAr: String = "",
     val averageResponseTimeSeconds: Float = 0f,
-    val rapidRetrievalCount: Int = 0
+    val rapidRetrievalCount: Int = 0,
+    val isBlitzMode: Boolean = false,
+    val cognitiveCoachAdvice: String? = null
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -155,6 +157,48 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun playTestReminderSound() {
         DailyNotificationHelper.playPreviewSound(getApplication())
+    }
+
+    fun selectThemePalette(paletteId: String) {
+        viewModelScope.launch {
+            repository.updateThemePalette(paletteId)
+        }
+    }
+
+    fun startBlitzQuiz() {
+        viewModelScope.launch {
+            val allQs = questionRepository.getAllQuestions().shuffled().take(10)
+            val blitzQuestions = allQs.map { q ->
+                q.copy(
+                    difficulty = DifficultyLevel.HARD.copy(timeLimitSeconds = 7, basePoints = 25)
+                )
+            }
+            val firstQuestion = blitzQuestions.firstOrNull() ?: QuestionBank.allQuestions.first()
+            val timeLimit = 7
+
+            _quizState.value = QuizSessionState(
+                category = QuizCategory.COMPREHENSIVE,
+                isDailyChallenge = false,
+                isBlitzMode = true,
+                questions = blitzQuestions,
+                currentIndex = 0,
+                currentDifficulty = DifficultyLevel.HARD,
+                highestDifficultyReached = DifficultyLevel.HARD,
+                remainingTimeSeconds = timeLimit,
+                totalTimeForQuestion = timeLimit,
+                isAnswerSubmitted = false,
+                selectedOptionIndex = null,
+                isTimedOut = false,
+                results = emptyList(),
+                totalScoreAccumulated = 0,
+                adaptiveMessage = "⚡ وضع ومضات الاسترجاع الفائق: لديك ٧ ثوانٍ فقط لكل سؤال لتشغيل سرعة البديهة والتركيز الفائق!",
+                isQuizFinished = false,
+                questionStartTimestampMs = System.currentTimeMillis()
+            )
+
+            _currentScreen.value = ScreenDestination.Quiz(QuizCategory.COMPREHENSIVE, false)
+            startRecallTimer()
+        }
     }
 
     fun resetProgress() {
@@ -589,6 +633,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val soundEnabled = userProfile.value?.isSoundEnabled ?: true
         audioHaptic.playCelebrationSound(soundEnabled)
 
+        val avgSpeed = if (state.results.isNotEmpty()) state.results.map { it.timeSpentSeconds }.average().toFloat() else 4f
+        val accuracy = if (totalQuestions > 0) (correctCount.toFloat() / totalQuestions) else 0f
+
+        val coachAdvice = when {
+            accuracy >= 0.9f && avgSpeed <= 3.5f ->
+                "🚀 تشخيص الذكاء العصبي الاستثنائي: أظهرت توافقاً مبهراً بين الدقة وسرعة الاسترجاع الفائقة! تشابكاتك العصبية في أعلى جاهزية."
+            accuracy >= 0.8f && avgSpeed > 5.0f ->
+                "🧠 تشخيص التحليل المتزن: عمق معرفي ممتاز ودقة متزنة. الخطوة التالية هي تحفيز سرعة الاسترجاع البديهي لتقليص زمن الإجابة."
+            accuracy < 0.6f && avgSpeed <= 2.5f ->
+                "⚡ تشخيص الاندفاع المعرفي: سرعة رد فعلك خارقة ولكنها سبقت المعالجة المنطقية، التريث ثانية واحدة سيرفع دقة نتائجك بنسبة ملحوظة."
+            state.isBlitzMode ->
+                "🔥 أداء بطل ومضات الاسترجاع: تدريب الاستجابة تحت الضغط العالي يرفع مناعة التفكير والبديهة العصبية بنجاح."
+            else ->
+                "💡 تقرير التطور الذهني: أداء طيب ومؤشرات واعدة في ربط المفاهيم، استمر في التحديات لترسيخ سعة الذاكرة العاملة."
+        }
+
         viewModelScope.launch {
             val unlockedBadges = repository.recordQuizCompletion(
                 categoryName = state.category.titleAr,
@@ -605,7 +665,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _quizState.value = state.copy(
                 isQuizFinished = true,
                 evaluation = evaluation,
-                unlockedBadgesInThisSession = unlockedBadges
+                unlockedBadgesInThisSession = unlockedBadges,
+                cognitiveCoachAdvice = coachAdvice
             )
             _currentScreen.value = ScreenDestination.Result()
         }

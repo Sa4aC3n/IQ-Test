@@ -60,6 +60,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.ui.graphics.Brush
+import com.example.ui.components.SubtleGeometricOrnament
+import com.example.ui.theme.AppThemePalette
+import com.example.ui.theme.LocalThemeGradient
 import com.example.data.local.UserProfileEntity
 import com.example.domain.model.AgeGroupTier
 import com.example.ui.ScreenDestination
@@ -71,6 +79,7 @@ fun SettingsScreen(
     onNavigateTab: (ScreenDestination) -> Unit,
     onNavigateToEditProfile: () -> Unit,
     onUpdateSettings: (sound: Boolean, vibration: Boolean, darkMode: Boolean, dailyReminder: Boolean) -> Unit,
+    onSelectThemePalette: (paletteId: String) -> Unit = {},
     onTestNotification: () -> Unit = {},
     onPlayReminderSound: () -> Unit = {},
     onResetProgress: () -> Unit,
@@ -271,6 +280,126 @@ fun SettingsScreen(
                         Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.size(4.dp))
                         Text("تعديل")
+                    }
+                }
+            }
+
+            // Futuristic Theme Color Palette Picker Card
+            val gradientColors = LocalThemeGradient.current
+            Card(
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                border = BorderStroke(
+                    1.dp,
+                    Brush.linearGradient(
+                        listOf(gradientColors.first().copy(alpha = 0.4f), gradientColors.last().copy(alpha = 0.15f))
+                    )
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    SubtleGeometricOrnament(
+                        modifier = Modifier.matchParentSize(),
+                        tint = gradientColors.first(),
+                        alpha = 0.05f
+                    )
+
+                    Column(modifier = Modifier.padding(18.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.Palette,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.size(8.dp))
+                            Text(
+                                text = "ألوان وستايل التطبيق 🎨",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "اختر التنسيق اللوني المفضل مع الزخارف الهادئة والتدرجات الانسيابية:",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        // Palette Horizontal Chips
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            AppThemePalette.entries.forEach { pal ->
+                                val isSelected = (profile.themePaletteId == pal.id)
+                                val borderStroke = if (isSelected) {
+                                    BorderStroke(2.dp, pal.primaryColorLight)
+                                } else {
+                                    BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                                }
+
+                                Card(
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = if (isSelected) pal.primaryColorLight.copy(alpha = 0.12f)
+                                        else MaterialTheme.colorScheme.surface
+                                    ),
+                                    border = borderStroke,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .clickable { onSelectThemePalette(pal.id) }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(24.dp)
+                                                .clip(CircleShape)
+                                                .background(Brush.linearGradient(pal.gradientColors)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (isSelected) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Check,
+                                                    contentDescription = null,
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                            }
+                                        }
+
+                                        Spacer(modifier = Modifier.size(8.dp))
+
+                                        Column {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(text = pal.iconEmoji, fontSize = 14.sp)
+                                                Spacer(modifier = Modifier.size(4.dp))
+                                                Text(
+                                                    text = pal.titleAr,
+                                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                                    color = if (isSelected) pal.primaryColorLight else MaterialTheme.colorScheme.onSurface
+                                                )
+                                            }
+                                            Text(
+                                                text = pal.subtitleAr,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                fontSize = 10.sp
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

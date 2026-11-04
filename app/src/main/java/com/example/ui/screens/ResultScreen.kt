@@ -46,11 +46,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.BorderStroke
 import com.example.domain.model.QuizCategory
 import com.example.domain.model.QuizEvaluation
 import com.example.ui.QuizSessionState
 import com.example.ui.components.StatBadge
+import com.example.ui.components.SubtleGeometricOrnament
 import com.example.ui.theme.GoldYellow
+import com.example.ui.theme.LocalThemeGradient
 import com.example.ui.theme.SuccessGreen
 
 @Composable
@@ -222,6 +225,58 @@ fun ResultScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                    }
+                }
+            }
+        }
+
+        // Smart Local Cognitive AI Coach Card
+        quizState.cognitiveCoachAdvice?.let { advice ->
+            Spacer(modifier = Modifier.height(16.dp))
+            val gradientColors = LocalThemeGradient.current
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(
+                    1.5.dp,
+                    Brush.linearGradient(
+                        listOf(gradientColors.first(), gradientColors.last())
+                    )
+                ),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    SubtleGeometricOrnament(
+                        modifier = Modifier.matchParentSize(),
+                        tint = gradientColors.first(),
+                        alpha = 0.05f
+                    )
+                    Column(modifier = Modifier.padding(18.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(gradientColors.first().copy(alpha = 0.15f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(text = "🧠", fontSize = 18.sp)
+                            }
+                            Spacer(modifier = Modifier.size(10.dp))
+                            Text(
+                                text = "المحلل الإدراكي الذكي (Cognitive Coach)",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = gradientColors.first()
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = advice,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            lineHeight = 22.sp
+                        )
                     }
                 }
             }

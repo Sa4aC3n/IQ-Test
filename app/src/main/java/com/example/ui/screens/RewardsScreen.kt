@@ -49,6 +49,7 @@ import com.example.data.local.AchievementEntity
 import com.example.data.local.UserProfileEntity
 import com.example.data.repository.AppRepository
 import com.example.ui.ScreenDestination
+import com.example.ui.components.CognitivePassportCard
 import com.example.ui.theme.GoldYellow
 import com.example.ui.theme.SuccessGreen
 
@@ -140,6 +141,11 @@ fun RewardsScreen(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
         ) {
+            // Futuristic Cognitive Passport
+            item {
+                CognitivePassportCard(userProfile = profile)
+            }
+
             // Level Status Card
             item {
                 Card(

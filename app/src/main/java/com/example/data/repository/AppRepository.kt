@@ -98,6 +98,13 @@ class AppRepository private constructor(context: Context) {
         )
     }
 
+    suspend fun updateThemePalette(paletteId: String) = withContext(Dispatchers.IO) {
+        val profile = userProfileDao.getUserProfileDirect() ?: return@withContext
+        userProfileDao.insertOrUpdateProfile(
+            profile.copy(themePaletteId = paletteId)
+        )
+    }
+
     suspend fun isDailyChallengeCompletedToday(): Boolean = withContext(Dispatchers.IO) {
         val todayStr = getTodayDateString()
         val challenge = challengeHistoryDao.getChallengeForDate(todayStr)
