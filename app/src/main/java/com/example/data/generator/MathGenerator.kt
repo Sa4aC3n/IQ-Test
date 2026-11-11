@@ -300,7 +300,9 @@ object MathGenerator {
         }
         while (result.size < 3) {
             val candidate = correct + Random.nextInt(1, 20)
-            result.add(candidate.toString())
+            if (candidate != correct) {
+                result.add(candidate.toString())
+            }
         }
         return result.toList().take(3)
     }

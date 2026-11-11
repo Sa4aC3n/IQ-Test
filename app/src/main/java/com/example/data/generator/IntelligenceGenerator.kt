@@ -457,7 +457,7 @@ object IntelligenceGenerator {
 
         when (type) {
             1 -> { // 3 even, 1 odd
-                val evens = (1..15).map { it * 2 + Random.nextInt(0, 5) * 2 }.distinct().take(3)
+                val evens = (2..30 step 2).shuffled().take(3)
                 val odd = Random.nextInt(3, 20) * 2 + 1
                 correct = odd.toString()
                 options = (evens.map { it.toString() } + correct).shuffled()
@@ -540,7 +540,9 @@ object IntelligenceGenerator {
         }
         while (result.size < 3) {
             val candidate = correct + Random.nextInt(1, 20)
-            result.add(candidate.toString())
+            if (candidate != correct) {
+                result.add(candidate.toString())
+            }
         }
         return result.toList().take(3)
     }

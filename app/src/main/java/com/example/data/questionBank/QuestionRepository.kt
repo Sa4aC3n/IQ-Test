@@ -38,8 +38,9 @@ data class RawQuestion(
             "علوم", "science" -> QuizCategory.SCIENCE
             "تاريخ", "history" -> QuizCategory.HISTORY
             "جغرافيا", "geography" -> QuizCategory.GEOGRAPHY
-            "لغة عربية", "arabic_lang" -> QuizCategory.ARABIC_LANG
+            "لغة عربية", "لغة عربية وأدب", "arabic_lang" -> QuizCategory.ARABIC_LANG
             "ذاكرة", "memory" -> QuizCategory.MEMORY
+            "متنوعة", "شامل", "comprehensive" -> QuizCategory.COMPREHENSIVE
             else -> QuizCategory.COMPREHENSIVE
         }
 
@@ -58,7 +59,11 @@ data class RawQuestion(
             val altIndex = options.indexOfFirst {
                 it.trim().replace("[أإآ]".toRegex(), "ا").replace("ة", "ه").replace("ى", "ي").equals(normalizedTarget, ignoreCase = true)
             }
-            if (altIndex >= 0) altIndex else 0
+            if (altIndex >= 0) {
+                altIndex
+            } else {
+                error("Correct answer '$correctAnswer' not found in options for question '$id': $options")
+            }
         }
 
         return Question(

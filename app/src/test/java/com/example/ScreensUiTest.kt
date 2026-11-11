@@ -1,0 +1,252 @@
+package com.example
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.LayoutDirection
+import com.example.data.local.UserProfileEntity
+import com.example.domain.model.DifficultyLevel
+import com.example.domain.model.MemoryChallengeData
+import com.example.domain.model.Question
+import com.example.domain.model.QuizCategory
+import com.example.ui.MemoryPhase
+import com.example.ui.QuizSessionState
+import com.example.ui.ScreenDestination
+import com.example.ui.screens.QuizScreen
+import com.example.ui.screens.RegistrationScreen
+import com.example.ui.screens.ResultScreen
+import com.example.ui.screens.SettingsScreen
+import com.example.ui.theme.EkhtabirZakaakTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w412dp-h915dp-xxhdpi")
+class ScreensUiTest {
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    @Test
+    fun registrationScreen_validatesNonBlankNameAndSubmitsProfile() {
+        var savedName: String? = null
+        composeTestRule.setContent {
+            EkhtabirZakaakTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    RegistrationScreen(
+                        onSaveProfile = { name, _, _, _ -> savedName = name }
+                    )
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithTag("register_button").assertIsNotEnabled()
+        composeTestRule.onNodeWithTag("name_input").performTextReplacement("أحمد")
+        composeTestRule.onNodeWithTag("register_button").performScrollTo().assertIsEnabled().performClick()
+
+        assertEquals("أحمد", savedName)
+    }
+
+    @Test
+    fun quizScreen_positionMemoryGrid_rendersLeftAndRightPhysicallyCorrectInRtlLayout() {
+        val posQuestion = Question(
+            id = "pos_rtl_test",
+            questionText = "في أي زاوية ظهر الرمز 💎؟",
+            options = listOf("أعلى اليمين ↗️", "أعلى اليسار ↖️", "أسفل اليمين ↘️", "أسفل اليسار ↙️"),
+            correctIndex = 1,
+            explanation = "أعلى اليسار",
+            category = QuizCategory.MEMORY,
+            difficulty = DifficultyLevel.EASY,
+            minAge = 8,
+            maxAge = 15,
+            type = "memory_interactive",
+            memoryChallenge = MemoryChallengeData(
+                memoryType = "position",
+                itemsToMemorize = listOf("💎", "أعلى اليسار ↖️"),
+                displayDurationSeconds = 4,
+                promptQuestion = "احفظ الموضع",
+                gridPositionIndex = 1 // 1 == Top-Left
+            )
+        )
+
+        composeTestRule.setContent {
+            EkhtabirZakaakTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    QuizScreen(
+                        quizState = QuizSessionState(
+                            category = QuizCategory.MEMORY,
+                            questions = listOf(posQuestion),
+                            currentIndex = 0,
+                            memoryPhase = MemoryPhase.MEMORIZING,
+                            memoryCountdownRemaining = 4,
+                            memoryTotalCountdown = 4
+                        ),
+                        onSubmitAnswer = {},
+                        onNextQuestion = {},
+                        onExitQuiz = {}
+                    )
+                }
+            }
+        }
+
+        val topLeftBounds = composeTestRule.onNodeWithTag("memory_grid_cell_1").getUnclippedBoundsInRoot()
+        val topRightBounds = composeTestRule.onNodeWithTag("memory_grid_cell_0").getUnclippedBoundsInRoot()
+        val bottomLeftBounds = composeTestRule.onNodeWithTag("memory_grid_cell_3").getUnclippedBoundsInRoot()
+        val bottomRightBounds = composeTestRule.onNodeWithTag("memory_grid_cell_2").getUnclippedBoundsInRoot()
+
+        assertTrue(
+            "Top-Left cell (1) must remain physically left of Top-Right cell (0) inside RTL layout",
+            topLeftBounds.left < topRightBounds.left
+        )
+        assertTrue(
+            "Bottom-Left cell (3) must remain physically left of Bottom-Right cell (2) inside RTL layout",
+            bottomLeftBounds.left < bottomRightBounds.left
+        )
+        composeTestRule.onNode(
+            hasText("💎") and hasAnyAncestor(hasTestTag("memory_grid_cell_1")),
+            useUnmergedTree = true
+        ).assertIsDisplayed()
+        composeTestRule.onNode(
+            hasText("💎") and hasAnyAncestor(hasTestTag("memory_grid_cell_0")),
+            useUnmergedTree = true
+        ).assertDoesNotExist()
+    }
+
+    @Test
+    fun resultScreen_avoidsFakeFallbackAverageAndAdaptsReplayLabelPerMode() {
+        val modeState = QuizSessionState(
+            category = QuizCategory.COMPREHENSIVE,
+            isDailyChallenge = true,
+            averageResponseTimeSeconds = 0f
+        )
+
+        composeTestRule.setContent {
+            EkhtabirZakaakTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    ResultScreen(
+                        quizState = modeState,
+                        remainingMistakesCount = 0,
+                        onPlayAgain = {},
+                        onGoHome = {}
+                    )
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithText("0.0", substring = true).performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("2.8", substring = true).assertDoesNotExist()
+        composeTestRule.onNodeWithTag("play_again_button").performScrollTo().assertTextContains("تدريب شامل إضافي", substring = true)
+    }
+
+    @Test
+    fun resultScreen_blitzAndMistakesReviewButtonsShowContextualLabels() {
+        composeTestRule.setContent {
+            EkhtabirZakaakTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    ResultScreen(
+                        quizState = QuizSessionState(
+                            category = QuizCategory.COMPREHENSIVE,
+                            isBlitzMode = true
+                        ),
+                        remainingMistakesCount = 0,
+                        onPlayAgain = {},
+                        onGoHome = {}
+                    )
+                }
+            }
+        }
+        composeTestRule.onNodeWithTag("play_again_button").assertTextContains("ومضة فائقة جديدة", substring = true)
+    }
+
+    @Test
+    fun resultScreen_mistakesReviewShowsRemainingMistakesLabelWhenMistakesRemain() {
+        composeTestRule.setContent {
+            EkhtabirZakaakTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    ResultScreen(
+                        quizState = QuizSessionState(
+                            category = QuizCategory.COMPREHENSIVE,
+                            isMistakesReview = true
+                        ),
+                        remainingMistakesCount = 2,
+                        onPlayAgain = {},
+                        onGoHome = {}
+                    )
+                }
+            }
+        }
+        composeTestRule.onNodeWithTag("play_again_button").assertTextContains("مراجعة الأخطاء المتبقية", substring = true)
+    }
+
+    @Test
+    fun settingsScreen_opensAboutTermsPrivacyPopups_selectsPalette_andHandlesIntentsSafely() {
+        var selectedPalette: String? = null
+        val sampleProfile = UserProfileEntity(
+            name = "عمر",
+            birthYear = 2012,
+            birthMonth = 1,
+            birthDay = 1,
+            calculatedAge = 12,
+            ageGroup = 3
+        )
+
+        composeTestRule.setContent {
+            EkhtabirZakaakTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    SettingsScreen(
+                        userProfile = sampleProfile,
+                        currentScreen = ScreenDestination.Settings,
+                        onNavigateTab = {},
+                        onNavigateToEditProfile = {},
+                        onUpdateSettings = { _, _, _, _ -> },
+                        onSelectThemePalette = { selectedPalette = it },
+                        onResetProgress = {},
+                        onClearAllData = {}
+                    )
+                }
+            }
+        }
+
+        // Theme palette selection
+        composeTestRule.onNodeWithText("الزمرد الذكي").performScrollTo().performClick()
+        assertEquals("cyber_emerald", selectedPalette)
+
+        // About popup + version matches BuildConfig
+        composeTestRule.onNodeWithTag("btn_about_app_card").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("عن تطبيق اختبر ذكاءك").assertIsDisplayed()
+        composeTestRule.onNodeWithText("الإصدار: ${BuildConfig.VERSION_NAME}", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("إغلاق").performClick()
+
+        // Safe intent handling in headless environment (no ActivityNotFoundException crash)
+        composeTestRule.onNodeWithTag("btn_update_app_card").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("btn_share_app_card").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("btn_rate_app_card").performScrollTo().performClick()
+
+        // Legal popups: Terms & Privacy
+        composeTestRule.onNodeWithTag("legal_terms_row").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("١. ترخيص الاستخدام الشخصي:", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("موافق وإغلاق").performClick()
+
+        composeTestRule.onNodeWithTag("legal_privacy_row").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("سياسة الخصوصية وأمان البيانات").assertIsDisplayed()
+        composeTestRule.onNodeWithText("فهمت ذلك").performClick()
+    }
+}

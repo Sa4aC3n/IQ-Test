@@ -673,7 +673,7 @@ fun HomeScreen(
                 )
             }
 
-            // 8 Category Grid Items
+            // 9 Category Grid Items
             items(categories) { cat ->
                 Card(
                     shape = RoundedCornerShape(20.dp),

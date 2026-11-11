@@ -17,10 +17,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.data.repository.AppRepository
 import com.example.domain.model.QuizCategory
 import com.example.ui.MainViewModel
 import com.example.ui.ScreenDestination
@@ -65,10 +69,20 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            var handledDailyNotificationExtra by rememberSaveable { mutableStateOf(false) }
+
             // Handle direct navigation to daily challenge when opened from notification
-            LaunchedEffect(openDailyChallenge, userProfile) {
-                if (openDailyChallenge && userProfile != null) {
-                    mainViewModel.startQuiz(QuizCategory.COMPREHENSIVE, isDailyChallenge = true)
+            LaunchedEffect(openDailyChallenge, userProfile, isDailyCompletedToday) {
+                val profile = userProfile
+                if (openDailyChallenge && !handledDailyNotificationExtra && profile != null) {
+                    handledDailyNotificationExtra = true
+                    val alreadyDoneToday = isDailyCompletedToday ||
+                        (profile.lastDailyChallengeDate == AppRepository.getTodayDateString())
+                    if (!alreadyDoneToday) {
+                        mainViewModel.startQuiz(QuizCategory.COMPREHENSIVE, isDailyChallenge = true)
+                    } else {
+                        mainViewModel.navigateTo(ScreenDestination.Home)
+                    }
                 }
             }
 
@@ -143,11 +157,20 @@ class MainActivity : ComponentActivity() {
                             is ScreenDestination.Result -> {
                                 ResultScreen(
                                     quizState = quizState,
+                                    remainingMistakesCount = mistakes.size,
                                     onPlayAgain = {
-                                        mainViewModel.startQuiz(
-                                            category = quizState.category,
-                                            isDailyChallenge = quizState.isDailyChallenge
-                                        )
+                                        when {
+                                            quizState.isBlitzMode -> mainViewModel.startBlitzQuiz()
+                                            quizState.isMistakesReview && mistakes.isNotEmpty() -> mainViewModel.startMistakesReviewQuiz()
+                                            quizState.isDailyChallenge -> mainViewModel.startQuiz(
+                                                category = QuizCategory.COMPREHENSIVE,
+                                                isDailyChallenge = false
+                                            )
+                                            else -> mainViewModel.startQuiz(
+                                                category = quizState.category,
+                                                isDailyChallenge = false
+                                            )
+                                        }
                                     },
                                     onGoHome = { mainViewModel.navigateTo(ScreenDestination.Home) }
                                 )

@@ -14,11 +14,16 @@ class BootReceiver : BroadcastReceiver() {
         if (intent?.action == Intent.ACTION_BOOT_COMPLETED ||
             intent?.action == Intent.ACTION_MY_PACKAGE_REPLACED
         ) {
+            val pendingResult = goAsync()
             val appContext = context.applicationContext
             CoroutineScope(Dispatchers.IO).launch {
-                val profile = AppRepository.getInstance(appContext).getUserProfile()
-                if (profile?.isDailyReminderEnabled != false) {
-                    DailyReminderScheduler.scheduleDailyReminder(appContext)
+                try {
+                    val profile = AppRepository.getInstance(appContext).getUserProfile()
+                    if (profile?.isDailyReminderEnabled != false) {
+                        DailyReminderScheduler.scheduleDailyReminder(appContext)
+                    }
+                } finally {
+                    pendingResult.finish()
                 }
             }
         }

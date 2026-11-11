@@ -68,6 +68,7 @@ import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
@@ -75,6 +76,8 @@ import androidx.compose.ui.text.style.TextAlign
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
+import com.example.BuildConfig
 import com.example.ui.components.SubtleGeometricOrnament
 import com.example.ui.theme.AppThemePalette
 import com.example.ui.theme.LocalThemeGradient
@@ -224,7 +227,7 @@ fun SettingsScreen(
 
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "الإصدار: 1.0.0 (نسخة الإنتاج الرسمية)",
+                        text = "الإصدار: ${BuildConfig.VERSION_NAME} (نسخة الإنتاج الرسمية)",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.outline
                     )
@@ -925,18 +928,7 @@ fun SettingsScreen(
                         .weight(1f)
                         .clip(RoundedCornerShape(18.dp))
                         .clickable {
-                            val packageName = context.packageName
-                            try {
-                                val marketIntent = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName")).apply {
-                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                }
-                                context.startActivity(marketIntent)
-                            } catch (e: ActivityNotFoundException) {
-                                val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$packageName")).apply {
-                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                }
-                                context.startActivity(webIntent)
-                            }
+                            openPlayStoreForApp(context)
                         }
                         .testTag("btn_update_app_card")
                 ) {
@@ -1029,15 +1021,7 @@ fun SettingsScreen(
                                     .weight(1f)
                                     .clip(RoundedCornerShape(16.dp))
                                     .clickable {
-                                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                            type = "text/plain"
-                                            putExtra(Intent.EXTRA_SUBJECT, "تطبيق اختبر ذكاءك 🧠")
-                                            putExtra(
-                                                Intent.EXTRA_TEXT,
-                                                "🧠 جرّب تطبيق «اختبر ذكاءك» المذهل لتنشيط الذاكرة العاملة وسرعة استرجاع البيانات بدون إنترنت وبكامل الخصوصية!\nحمّله الآن من متجر Google Play:\nhttps://play.google.com/store/apps/details?id=${context.packageName}"
-                                            )
-                                        }
-                                        context.startActivity(Intent.createChooser(shareIntent, "مشاركة تطبيق اختبر ذكاءك عبر"))
+                                        shareApp(context)
                                     }
                                     .testTag("btn_share_app_card")
                             ) {
@@ -1086,18 +1070,7 @@ fun SettingsScreen(
                                     .weight(1f)
                                     .clip(RoundedCornerShape(16.dp))
                                     .clickable {
-                                        val packageName = context.packageName
-                                        try {
-                                            val rateIntent = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName")).apply {
-                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                            }
-                                            context.startActivity(rateIntent)
-                                        } catch (e: ActivityNotFoundException) {
-                                            val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$packageName")).apply {
-                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                            }
-                                            context.startActivity(webIntent)
-                                        }
+                                        openPlayStoreForApp(context)
                                     }
                                     .testTag("btn_rate_app_card")
                             ) {
@@ -1162,7 +1135,8 @@ fun SettingsScreen(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
                             .clickable { showTermsDialog = true }
-                            .padding(vertical = 10.dp, horizontal = 4.dp),
+                            .padding(vertical = 10.dp, horizontal = 4.dp)
+                            .testTag("legal_terms_row"),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -1204,7 +1178,8 @@ fun SettingsScreen(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
                             .clickable { showPrivacyDialog = true }
-                            .padding(vertical = 10.dp, horizontal = 4.dp),
+                            .padding(vertical = 10.dp, horizontal = 4.dp)
+                            .testTag("legal_privacy_row"),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -1242,5 +1217,60 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
         }
+    }
+}
+
+private fun openPlayStoreForApp(context: android.content.Context) {
+    val packageName = context.packageName
+    try {
+        val marketIntent = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName")).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(marketIntent)
+    } catch (_: ActivityNotFoundException) {
+        try {
+            val webIntent = Intent(
+                Intent.ACTION_VIEW,
+                Uri.parse("https://play.google.com/store/apps/details?id=$packageName")
+            ).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(webIntent)
+        } catch (_: Exception) {
+            Toast.makeText(
+                context,
+                "تعذر فتح متجر Google Play أو المتصفح على هذا الجهاز.",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    } catch (_: Exception) {
+        Toast.makeText(
+            context,
+            "تعذر فتح متجر Google Play حالياً.",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+}
+
+private fun shareApp(context: android.content.Context) {
+    try {
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "تطبيق اختبر ذكاءك 🧠")
+            putExtra(
+                Intent.EXTRA_TEXT,
+                "🧠 جرّب تطبيق «اختبر ذكاءك» المذهل لتنشيط الذاكرة العاملة وسرعة استرجاع البيانات بدون إنترنت وبكامل الخصوصية!\nحمّله الآن من متجر Google Play:\nhttps://play.google.com/store/apps/details?id=${context.packageName}"
+            )
+        }
+        val chooser = Intent.createChooser(shareIntent, "مشاركة تطبيق اختبر ذكاءك عبر").apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(chooser)
+    } catch (_: Exception) {
+        Toast.makeText(
+            context,
+            "لا يوجد تطبيق متاح لمشاركة النص على هذا الجهاز.",
+            Toast.LENGTH_SHORT
+        ).show()
     }
 }

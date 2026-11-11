@@ -24,8 +24,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Replay
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -47,7 +45,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.BorderStroke
-import com.example.domain.model.QuizCategory
 import com.example.domain.model.QuizEvaluation
 import com.example.ui.QuizSessionState
 import com.example.ui.components.StatBadge
@@ -59,6 +56,7 @@ import com.example.ui.theme.SuccessGreen
 @Composable
 fun ResultScreen(
     quizState: QuizSessionState,
+    remainingMistakesCount: Int = 0,
     onPlayAgain: () -> Unit,
     onGoHome: () -> Unit
 ) {
@@ -218,7 +216,11 @@ fun ResultScreen(
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.primary
                             )
-                            val avgSecStr = if (quizState.averageResponseTimeSeconds > 0) String.format(java.util.Locale.US, "%.1f", quizState.averageResponseTimeSeconds) else "2.8"
+                            val avgSecStr = if (quizState.averageResponseTimeSeconds > 0f) {
+                                String.format(java.util.Locale.US, "%.1f", quizState.averageResponseTimeSeconds)
+                            } else {
+                                "0.0"
+                            }
                             Text(
                                 text = "معدل سرعة الاستجابة: $avgSecStr ثانية لكل سؤال • ${quizState.rapidRetrievalCount} استرجاع فائق 🚀",
                                 style = MaterialTheme.typography.bodySmall,
@@ -321,6 +323,13 @@ fun ResultScreen(
         Spacer(modifier = Modifier.height(28.dp))
 
         // Action Buttons
+        val replayLabel = when {
+            quizState.isBlitzMode -> "ومضة فائقة جديدة ⚡"
+            quizState.isMistakesReview && remainingMistakesCount > 0 -> "مراجعة الأخطاء المتبقية 🎯"
+            quizState.isDailyChallenge -> "تدريب شامل إضافي ✨"
+            else -> "إعادة التحدي 🔄"
+        }
+
         Button(
             onClick = onPlayAgain,
             shape = RoundedCornerShape(16.dp),
@@ -332,7 +341,7 @@ fun ResultScreen(
         ) {
             Icon(Icons.Default.Replay, contentDescription = null, tint = Color.White)
             Spacer(modifier = Modifier.size(8.dp))
-            Text("إعادة التحدي 🔄", fontWeight = FontWeight.Bold, color = Color.White)
+            Text(replayLabel, fontWeight = FontWeight.Bold, color = Color.White)
         }
 
         Spacer(modifier = Modifier.height(12.dp))

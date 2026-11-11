@@ -43,6 +43,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,9 +53,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.domain.model.DifficultyLevel
@@ -303,49 +306,55 @@ fun QuizScreen(
                         )
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        if (mem.memoryType == "position" && mem.gridPositionIndex != null) {
+                        if (mem.memoryType == "position" && mem.gridPositionIndex in 0..3) {
                             val posIdx = mem.gridPositionIndex
                             val icon = mem.itemsToMemorize.firstOrNull() ?: "⭐"
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(60.dp)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(if (posIdx == 1) MaterialTheme.colorScheme.primary.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surfaceVariant),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(if (posIdx == 1) icon else "", fontSize = 28.sp)
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(60.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(if (posIdx == 1) MaterialTheme.colorScheme.primary.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surfaceVariant)
+                                                .testTag("memory_grid_cell_1"),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(if (posIdx == 1) icon else "", fontSize = 28.sp)
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .size(60.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(if (posIdx == 0) MaterialTheme.colorScheme.primary.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surfaceVariant)
+                                                .testTag("memory_grid_cell_0"),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(if (posIdx == 0) icon else "", fontSize = 28.sp)
+                                        }
                                     }
-                                    Box(
-                                        modifier = Modifier
-                                            .size(60.dp)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(if (posIdx == 0) MaterialTheme.colorScheme.primary.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surfaceVariant),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(if (posIdx == 0) icon else "", fontSize = 28.sp)
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(10.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(60.dp)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(if (posIdx == 3) MaterialTheme.colorScheme.primary.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surfaceVariant),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(if (posIdx == 3) icon else "", fontSize = 28.sp)
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .size(60.dp)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(if (posIdx == 2) MaterialTheme.colorScheme.primary.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surfaceVariant),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(if (posIdx == 2) icon else "", fontSize = 28.sp)
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(60.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(if (posIdx == 3) MaterialTheme.colorScheme.primary.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surfaceVariant)
+                                                .testTag("memory_grid_cell_3"),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(if (posIdx == 3) icon else "", fontSize = 28.sp)
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .size(60.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(if (posIdx == 2) MaterialTheme.colorScheme.primary.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surfaceVariant)
+                                                .testTag("memory_grid_cell_2"),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(if (posIdx == 2) icon else "", fontSize = 28.sp)
+                                        }
                                     }
                                 }
                             }

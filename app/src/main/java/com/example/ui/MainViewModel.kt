@@ -75,10 +75,16 @@ data class QuizSessionState(
     val averageResponseTimeSeconds: Float = 0f,
     val rapidRetrievalCount: Int = 0,
     val isBlitzMode: Boolean = false,
+    val isMistakesReview: Boolean = false,
     val cognitiveCoachAdvice: String? = null
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
+
+    companion object {
+        const val BLITZ_TIME_LIMIT_SECONDS = 7
+        const val BLITZ_BASE_POINTS = 25
+    }
 
     private val repository = AppRepository.getInstance(application)
     private val questionRepository = QuestionRepository.getInstance(application)
@@ -111,6 +117,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val quizState: StateFlow<QuizSessionState> = _quizState.asStateFlow()
 
     private var timerJob: Job? = null
+    private var startSessionJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -124,18 +131,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun navigateTo(destination: ScreenDestination) {
+        if (destination !is ScreenDestination.Quiz) {
+            startSessionJob?.cancel()
+            timerJob?.cancel()
+        }
         _currentScreen.value = destination
     }
 
     fun registerUser(name: String, birthYear: Int, birthMonth: Int, birthDay: Int) {
         viewModelScope.launch {
-            repository.createOrUpdateProfile(
+            val savedProfile = repository.createOrUpdateProfile(
                 name = name.trim(),
                 birthYear = birthYear,
                 birthMonth = birthMonth,
                 birthDay = birthDay
             )
-            DailyReminderScheduler.scheduleDailyReminder(getApplication())
+            if (savedProfile.isDailyReminderEnabled) {
+                DailyReminderScheduler.scheduleDailyReminder(getApplication())
+            } else {
+                DailyReminderScheduler.cancelDailyReminder(getApplication())
+            }
             _currentScreen.value = ScreenDestination.Home
         }
     }
@@ -166,20 +181,54 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun startBlitzQuiz() {
-        viewModelScope.launch {
-            val allQs = questionRepository.getAllQuestions().shuffled().take(10)
-            val blitzQuestions = allQs.map { q ->
-                q.copy(
-                    difficulty = DifficultyLevel.HARD.copy(timeLimitSeconds = 7, basePoints = 25)
+        startSessionJob?.cancel()
+        timerJob?.cancel()
+        startSessionJob = viewModelScope.launch {
+            val profile = userProfile.value ?: repository.getUserProfile()
+            val userAge = profile?.calculatedAge ?: 10
+            val answeredSigs = repository.getAnsweredSignatures()
+
+            val nonInteractivePool = questionRepository.getAllQuestions()
+                .filter { it.type != "memory_interactive" }
+
+            val ageAppropriate = nonInteractivePool.filter { q ->
+                userAge in q.minAge..q.maxAge || (userAge >= 18 && q.minAge <= userAge && q.maxAge >= 99)
+            }.ifEmpty { nonInteractivePool }
+
+            val unseenAgeAppropriate = ageAppropriate.filter { q ->
+                !answeredSigs.contains(com.example.data.generator.QuestionEngine.computeQuestionSignature(q.questionText))
+            }
+
+            val selectedQuestions = mutableListOf<Question>()
+            selectedQuestions.addAll(unseenAgeAppropriate.shuffled().take(10))
+            if (selectedQuestions.size < 10) {
+                val usedIds = selectedQuestions.map { it.id }.toSet()
+                selectedQuestions.addAll(
+                    ageAppropriate.filter { it.id !in usedIds }.shuffled().take(10 - selectedQuestions.size)
                 )
             }
-            val firstQuestion = blitzQuestions.firstOrNull() ?: QuestionBank.allQuestions.first()
-            val timeLimit = 7
+            if (selectedQuestions.size < 10) {
+                val usedIds = selectedQuestions.map { it.id }.toSet()
+                selectedQuestions.addAll(
+                    nonInteractivePool.filter { it.id !in usedIds }.shuffled().take(10 - selectedQuestions.size)
+                )
+            }
+
+            val blitzQuestions = selectedQuestions
+                .ifEmpty {
+                    QuestionBank.allQuestions
+                        .filter { it.type != "memory_interactive" }
+                        .take(10)
+                }
+                .map { it.shuffledOptions() }
+
+            val timeLimit = BLITZ_TIME_LIMIT_SECONDS
 
             _quizState.value = QuizSessionState(
                 category = QuizCategory.COMPREHENSIVE,
                 isDailyChallenge = false,
                 isBlitzMode = true,
+                isMistakesReview = false,
                 questions = blitzQuestions,
                 currentIndex = 0,
                 currentDifficulty = DifficultyLevel.HARD,
@@ -197,7 +246,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
 
             _currentScreen.value = ScreenDestination.Quiz(QuizCategory.COMPREHENSIVE, false)
-            startRecallTimer()
+            startQuestionTimer()
         }
     }
 
@@ -219,91 +268,109 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // ==========================================
 
     fun startQuiz(category: QuizCategory, isDailyChallenge: Boolean = false) {
-        viewModelScope.launch {
-            val profile = userProfile.value
-            val userAge = profile?.calculatedAge ?: 10
-            val answeredSigs = repository.getAnsweredSignatures()
-
-            // Initial difficulty baseline according to user age group
-            val initialDifficulty = when (AgeGroupTier.fromAge(userAge)) {
-                AgeGroupTier.JUNIOR -> DifficultyLevel.EASY
-                AgeGroupTier.YOUNG -> DifficultyLevel.EASY
-                AgeGroupTier.INTERMEDIATE -> DifficultyLevel.MEDIUM
-                AgeGroupTier.ADVANCED -> DifficultyLevel.MEDIUM
-                AgeGroupTier.GENIUS -> DifficultyLevel.HARD
-            }
-
-            val sessionQuestions = if (isDailyChallenge) {
-                questionRepository.getDailyChallengeQuestions(
-                    userAge = userAge,
-                    initialDifficulty = initialDifficulty,
-                    excludedSignatures = answeredSigs
-                )
-            } else {
-                val questionsList = mutableListOf<Question>()
-                val askedIds = mutableSetOf<String>()
-                var currentDiff = initialDifficulty
-
-                for (i in 0 until 10) {
-                    val candidates = questionRepository.getCandidateQuestions(
-                        userAge = userAge,
-                        category = category,
-                        targetDifficulty = currentDiff,
-                        excludedIds = askedIds,
-                        excludedSignatures = answeredSigs
-                    )
-                    val picked = candidates.randomOrNull() 
-                        ?: com.example.data.generator.QuestionEngine.generateDynamicQuestion(category, userAge, currentDiff)
-                    questionsList.add(picked)
-                    askedIds.add(picked.id)
-                }
-
-                if (questionsList.isEmpty()) {
-                    questionsList.addAll(questionRepository.getAllQuestions().take(10))
-                }
-                questionsList
-            }
-
-            val firstQuestion = sessionQuestions.firstOrNull() ?: QuestionBank.allQuestions.first()
-            val timeLimit = firstQuestion.difficulty.timeLimitSeconds
-
-            _quizState.value = QuizSessionState(
-                category = category,
-                isDailyChallenge = isDailyChallenge,
-                questions = sessionQuestions,
-                currentIndex = 0,
-                currentDifficulty = firstQuestion.difficulty,
-                highestDifficultyReached = firstQuestion.difficulty,
-                remainingTimeSeconds = timeLimit,
-                totalTimeForQuestion = timeLimit,
-                isAnswerSubmitted = false,
-                selectedOptionIndex = null,
-                isTimedOut = false,
-                results = emptyList(),
-                totalScoreAccumulated = 0,
-                adaptiveMessage = null,
-                isQuizFinished = false,
-                questionStartTimestampMs = System.currentTimeMillis()
-            )
-
-            _currentScreen.value = ScreenDestination.Quiz(category, isDailyChallenge)
-            startQuestionTimer()
+        startSessionJob?.cancel()
+        timerJob?.cancel()
+        startSessionJob = viewModelScope.launch {
+            startQuizInternal(category, isDailyChallenge)
         }
     }
 
+    private suspend fun startQuizInternal(category: QuizCategory, isDailyChallenge: Boolean) {
+        if (isDailyChallenge && repository.isDailyChallengeCompletedToday()) {
+            if (_currentScreen.value is ScreenDestination.Splash) {
+                _currentScreen.value = ScreenDestination.Home
+            }
+            return
+        }
+
+        val profile = userProfile.value ?: repository.getUserProfile()
+        val userAge = profile?.calculatedAge ?: 10
+        val answeredSigs = repository.getAnsweredSignatures()
+
+        // Initial difficulty baseline according to user age group
+        val initialDifficulty = when (AgeGroupTier.fromAge(userAge)) {
+            AgeGroupTier.JUNIOR -> DifficultyLevel.EASY
+            AgeGroupTier.YOUNG -> DifficultyLevel.EASY
+            AgeGroupTier.INTERMEDIATE -> DifficultyLevel.MEDIUM
+            AgeGroupTier.ADVANCED -> DifficultyLevel.MEDIUM
+            AgeGroupTier.GENIUS -> DifficultyLevel.HARD
+        }
+
+        val sessionQuestions = if (isDailyChallenge) {
+            questionRepository.getDailyChallengeQuestions(
+                userAge = userAge,
+                initialDifficulty = initialDifficulty,
+                excludedSignatures = answeredSigs
+            )
+        } else {
+            val questionsList = mutableListOf<Question>()
+            val askedIds = mutableSetOf<String>()
+            val currentDiff = initialDifficulty
+
+            for (i in 0 until 10) {
+                val candidates = questionRepository.getCandidateQuestions(
+                    userAge = userAge,
+                    category = category,
+                    targetDifficulty = currentDiff,
+                    excludedIds = askedIds,
+                    excludedSignatures = answeredSigs
+                )
+                val picked = candidates.randomOrNull()
+                    ?: com.example.data.generator.QuestionEngine.generateDynamicQuestion(category, userAge, currentDiff)
+                questionsList.add(picked)
+                askedIds.add(picked.id)
+            }
+
+            if (questionsList.isEmpty()) {
+                questionsList.addAll(questionRepository.getAllQuestions().take(10))
+            }
+            questionsList
+        }
+
+        val firstQuestion = sessionQuestions.firstOrNull() ?: QuestionBank.allQuestions.first()
+        val timeLimit = firstQuestion.difficulty.timeLimitSeconds
+
+        _quizState.value = QuizSessionState(
+            category = category,
+            isDailyChallenge = isDailyChallenge,
+            isBlitzMode = false,
+            isMistakesReview = false,
+            questions = sessionQuestions,
+            currentIndex = 0,
+            currentDifficulty = firstQuestion.difficulty,
+            highestDifficultyReached = firstQuestion.difficulty,
+            remainingTimeSeconds = timeLimit,
+            totalTimeForQuestion = timeLimit,
+            isAnswerSubmitted = false,
+            selectedOptionIndex = null,
+            isTimedOut = false,
+            results = emptyList(),
+            totalScoreAccumulated = 0,
+            adaptiveMessage = null,
+            isQuizFinished = false,
+            questionStartTimestampMs = System.currentTimeMillis()
+        )
+
+        _currentScreen.value = ScreenDestination.Quiz(category, isDailyChallenge)
+        startQuestionTimer()
+    }
+
     fun startMistakesReviewQuiz() {
-        viewModelScope.launch {
+        startSessionJob?.cancel()
+        timerJob?.cancel()
+        startSessionJob = viewModelScope.launch {
             val mistakesList: List<com.example.data.local.MistakeEntity> = repository.getMistakesList()
             if (mistakesList.isEmpty()) {
-                startQuiz(QuizCategory.COMPREHENSIVE)
+                startQuizInternal(QuizCategory.COMPREHENSIVE, isDailyChallenge = false)
                 return@launch
             }
 
-            val profile = userProfile.value
+            val profile = userProfile.value ?: repository.getUserProfile()
             val userAge = profile?.calculatedAge ?: 10
 
-            val questionsList: List<Question> = mistakesList.take(10).map { m: com.example.data.local.MistakeEntity ->
-                val opts = m.optionsJoined.split("||")
+            val questionsList: List<Question> = mistakesList.take(10).mapNotNull { m: com.example.data.local.MistakeEntity ->
+                val opts = m.optionsJoined.split("||").filter { it.isNotBlank() }
+                if (opts.size < 2) return@mapNotNull null
                 val cat = try {
                     QuizCategory.valueOf(m.categoryId)
                 } catch (_: Exception) {
@@ -314,11 +381,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 } catch (_: Exception) {
                     DifficultyLevel.MEDIUM
                 }
+                val safeCorrectIndex = m.correctIndex.coerceIn(0, opts.size - 1)
                 Question(
                     id = m.questionId,
                     questionText = m.questionText,
                     options = opts,
-                    correctIndex = m.correctIndex,
+                    correctIndex = safeCorrectIndex,
                     explanation = m.explanation,
                     category = cat,
                     difficulty = diff,
@@ -329,12 +397,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 ).shuffledOptions()
             }
 
-            val firstQuestion = questionsList.firstOrNull() ?: QuestionBank.allQuestions.first()
+            if (questionsList.isEmpty()) {
+                startQuizInternal(QuizCategory.COMPREHENSIVE, isDailyChallenge = false)
+                return@launch
+            }
+
+            val firstQuestion = questionsList.first()
             val timeLimit = firstQuestion.difficulty.timeLimitSeconds
 
             _quizState.value = QuizSessionState(
                 category = QuizCategory.COMPREHENSIVE,
                 isDailyChallenge = false,
+                isBlitzMode = false,
+                isMistakesReview = true,
                 questions = questionsList,
                 currentIndex = 0,
                 currentDifficulty = firstQuestion.difficulty,
@@ -347,7 +422,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 results = emptyList(),
                 totalScoreAccumulated = 0,
                 adaptiveMessage = "🎯 اختبار مراجعة الأخطاء: فرصة ذهبية لإتقان الأسئلة السابقة!",
-                isQuizFinished = false
+                isQuizFinished = false,
+                questionStartTimestampMs = System.currentTimeMillis()
             )
 
             _currentScreen.value = ScreenDestination.Quiz(QuizCategory.COMPREHENSIVE, false)
@@ -391,7 +467,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         timerJob?.cancel()
         val state = _quizState.value
         val currentQ = state.questions.getOrNull(state.currentIndex) ?: return
-        val timeLimit = currentQ.difficulty.timeLimitSeconds
+        val timeLimit = if (state.isBlitzMode) BLITZ_TIME_LIMIT_SECONDS else currentQ.difficulty.timeLimitSeconds
 
         _quizState.value = state.copy(
             memoryPhase = MemoryPhase.RECALLING,
@@ -450,12 +526,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
 
+        val effectiveBasePoints = if (state.isBlitzMode) BLITZ_BASE_POINTS else currentQ.difficulty.basePoints
         val resultRecord = QuestionAnswerResult(
             question = currentQ,
             selectedIndex = -1,
             isCorrect = false,
             timeSpentSeconds = state.totalTimeForQuestion,
-            basePoints = currentQ.difficulty.basePoints,
+            basePoints = effectiveBasePoints,
             speedBonus = 0,
             difficultyAtTime = state.currentDifficulty
         )
@@ -511,9 +588,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val vibEnabled = userProfile.value?.isVibrationEnabled ?: true
 
         // Speed bonus: up to 50% extra if answered quickly
-        val speedRatio = (state.remainingTimeSeconds.toFloat() / state.totalTimeForQuestion.toFloat()).coerceIn(0f, 1f)
-        val speedBonus = if (isCorrect) (currentQ.difficulty.basePoints * 0.5f * speedRatio).toInt() else 0
-        val earnedForQuestion = if (isCorrect) currentQ.difficulty.basePoints + speedBonus else 0
+        val effectiveBasePoints = if (state.isBlitzMode) BLITZ_BASE_POINTS else currentQ.difficulty.basePoints
+        val speedRatio = (state.remainingTimeSeconds.toFloat() / state.totalTimeForQuestion.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+        val speedBonus = if (isCorrect) (effectiveBasePoints * 0.5f * speedRatio).toInt() else 0
+        val earnedForQuestion = if (isCorrect) effectiveBasePoints + speedBonus else 0
 
         var newConsecutiveCorrect = state.consecutiveCorrect
         var newConsecutiveWrong = state.consecutiveWrong
@@ -569,7 +647,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             selectedIndex = optionIndex,
             isCorrect = isCorrect,
             timeSpentSeconds = timeSpent,
-            basePoints = currentQ.difficulty.basePoints,
+            basePoints = effectiveBasePoints,
             speedBonus = speedBonus,
             difficultyAtTime = state.currentDifficulty
         )
@@ -602,7 +680,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         if (nextIdx < state.questions.size) {
             val nextQ = state.questions[nextIdx]
-            val timeLimit = nextQ.difficulty.timeLimitSeconds
+            val timeLimit = if (state.isBlitzMode) BLITZ_TIME_LIMIT_SECONDS else nextQ.difficulty.timeLimitSeconds
 
             _quizState.value = state.copy(
                 currentIndex = nextIdx,
@@ -633,7 +711,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val soundEnabled = userProfile.value?.isSoundEnabled ?: true
         audioHaptic.playCelebrationSound(soundEnabled)
 
-        val avgSpeed = if (state.results.isNotEmpty()) state.results.map { it.timeSpentSeconds }.average().toFloat() else 4f
+        val avgSpeed = if (state.results.isNotEmpty()) state.results.map { it.timeSpentSeconds }.average().toFloat() else 0f
         val accuracy = if (totalQuestions > 0) (correctCount.toFloat() / totalQuestions) else 0f
 
         val coachAdvice = when {
