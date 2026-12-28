@@ -153,7 +153,7 @@ fun CognitiveRadarMatrix(
                             Text(text = bpiRankEmoji, fontSize = 20.sp)
                         }
                         Text(
-                            text = "تحليل حي للموجات والقدرات الذهنية الخمس",
+                            text = "مؤشر تدريب تحفيزي للأداء داخل التطبيق (ليس قياسًا طبيًا لـ IQ)",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

@@ -1,6 +1,5 @@
 package com.example.ui.theme
 
-import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -8,12 +7,8 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalView
-import androidx.core.view.WindowCompat
 
 enum class AppThemePalette(
     val id: String,
@@ -26,6 +21,17 @@ enum class AppThemePalette(
     val secondaryColorDark: Color,
     val gradientColors: List<Color>
 ) {
+    COGNITIVE_NAVY(
+        id = "cognitive_navy",
+        titleAr = "الأزرق الذكي",
+        subtitleAr = "تركيز واحترافية عالية",
+        iconEmoji = "🧠",
+        primaryColorLight = Color(0xFF1E3A8A),
+        primaryColorDark = Color(0xFF93C5FD),
+        secondaryColorLight = Color(0xFF4F46E5),
+        secondaryColorDark = Color(0xFFA5B4FC),
+        gradientColors = listOf(Color(0xFF1E3A8A), Color(0xFF4F46E5))
+    ),
     COSMIC_VIOLET(
         id = "cosmic_violet",
         titleAr = "البنفسج الكوني",
@@ -86,11 +92,11 @@ enum class AppThemePalette(
         return lightColorScheme(
             primary = primaryColorLight,
             onPrimary = Color.White,
-            primaryContainer = primaryColorLight.copy(alpha = 0.15f),
+            primaryContainer = primaryColorLight.copy(alpha = 0.14f),
             onPrimaryContainer = primaryColorLight,
             secondary = secondaryColorLight,
             onSecondary = Color.White,
-            secondaryContainer = secondaryColorLight.copy(alpha = 0.15f),
+            secondaryContainer = secondaryColorLight.copy(alpha = 0.14f),
             onSecondaryContainer = secondaryColorLight,
             tertiary = TertiaryLight,
             onTertiary = OnTertiaryLight,
@@ -104,20 +110,22 @@ enum class AppThemePalette(
             onSurfaceVariant = OnSurfaceVariantLight,
             outline = OutlineLight,
             error = ErrorRed,
-            errorContainer = ErrorRedContainer
+            onError = Color.White,
+            errorContainer = ErrorRedContainer,
+            onErrorContainer = OnErrorRedContainer
         )
     }
 
     fun buildDarkColorScheme(): ColorScheme {
         return darkColorScheme(
             primary = primaryColorDark,
-            onPrimary = Color(0xFF1B1B1F),
-            primaryContainer = primaryColorLight.copy(alpha = 0.35f),
-            onPrimaryContainer = Color.White,
+            onPrimary = Color(0xFF0F172A),
+            primaryContainer = primaryColorLight.copy(alpha = 0.38f),
+            onPrimaryContainer = Color(0xFFF8FAFC),
             secondary = secondaryColorDark,
-            onSecondary = Color(0xFF1B1B1F),
+            onSecondary = Color(0xFF0F172A),
             secondaryContainer = secondaryColorLight.copy(alpha = 0.35f),
-            onSecondaryContainer = Color.White,
+            onSecondaryContainer = Color(0xFFF8FAFC),
             tertiary = TertiaryDark,
             onTertiary = OnTertiaryDark,
             tertiaryContainer = TertiaryContainerDark,
@@ -129,42 +137,39 @@ enum class AppThemePalette(
             surfaceVariant = SurfaceVariantDark,
             onSurfaceVariant = OnSurfaceVariantDark,
             outline = OutlineDark,
-            error = ErrorRed,
-            errorContainer = ErrorRedContainer
+            error = Color(0xFFF87171),
+            onError = Color(0xFF450A0A),
+            errorContainer = ErrorRedContainerDark,
+            onErrorContainer = OnErrorRedContainerDark
         )
     }
 
     companion object {
         fun fromId(id: String): AppThemePalette {
-            return entries.find { it.id == id } ?: COSMIC_VIOLET
+            return entries.find { it.id == id } ?: COGNITIVE_NAVY
         }
     }
 }
 
 val LocalThemeGradient = staticCompositionLocalOf<List<Color>> {
-    AppThemePalette.COSMIC_VIOLET.gradientColors
+    AppThemePalette.COGNITIVE_NAVY.gradientColors
 }
+
+val LocalIsDarkTheme = staticCompositionLocalOf { false }
 
 @Composable
 fun EkhtabirZakaakTheme(
-    paletteId: String = "cosmic_violet",
+    paletteId: String = "cognitive_navy",
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
     val palette = AppThemePalette.fromId(paletteId)
     val colorScheme = if (darkTheme) palette.buildDarkColorScheme() else palette.buildLightColorScheme()
 
-    val view = LocalView.current
-    if (!view.isInEditMode) {
-        SideEffect {
-            (view.context as? Activity)?.window?.let { window ->
-                window.statusBarColor = colorScheme.background.toArgb()
-                WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
-            }
-        }
-    }
-
-    CompositionLocalProvider(LocalThemeGradient provides palette.gradientColors) {
+    CompositionLocalProvider(
+        LocalThemeGradient provides palette.gradientColors,
+        LocalIsDarkTheme provides darkTheme
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,

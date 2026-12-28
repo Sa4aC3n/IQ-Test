@@ -19,13 +19,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.MilitaryTech
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
+import com.example.ui.theme.AppIcons
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -83,8 +79,7 @@ fun RewardsScreen(
         bottomBar = {
             NavigationBar(
                 containerColor = MaterialTheme.colorScheme.surface,
-                tonalElevation = 6.dp,
-                modifier = Modifier.navigationBarsPadding()
+                tonalElevation = 6.dp
             ) {
                 val itemColors = androidx.compose.material3.NavigationBarItemDefaults.colors(
                     selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -105,7 +100,7 @@ fun RewardsScreen(
                 NavigationBarItem(
                     selected = currentScreen is ScreenDestination.Rewards,
                     onClick = { onNavigateTab(ScreenDestination.Rewards) },
-                    icon = { Icon(Icons.Default.MilitaryTech, contentDescription = "المكافآت") },
+                    icon = { Icon(AppIcons.MilitaryTech, contentDescription = "المكافآت") },
                     label = { Text("المكافآت") },
                     colors = itemColors,
                     modifier = Modifier.testTag("nav_rewards")
@@ -113,7 +108,7 @@ fun RewardsScreen(
                 NavigationBarItem(
                     selected = currentScreen is ScreenDestination.History,
                     onClick = { onNavigateTab(ScreenDestination.History) },
-                    icon = { Icon(Icons.Default.History, contentDescription = "الإحصائيات") },
+                    icon = { Icon(AppIcons.History, contentDescription = "الإحصائيات") },
                     label = { Text("السجل") },
                     colors = itemColors,
                     modifier = Modifier.testTag("nav_history")

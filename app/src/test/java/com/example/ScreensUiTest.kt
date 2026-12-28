@@ -18,9 +18,11 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.LayoutDirection
 import com.example.data.local.UserProfileEntity
+import com.example.data.questionBank.QuestionPackInfo
 import com.example.domain.model.DifficultyLevel
 import com.example.domain.model.MemoryChallengeData
 import com.example.domain.model.Question
+import com.example.domain.model.QuestionAnswerResult
 import com.example.domain.model.QuizCategory
 import com.example.ui.MemoryPhase
 import com.example.ui.QuizSessionState
@@ -131,10 +133,80 @@ class ScreensUiTest {
     }
 
     @Test
-    fun resultScreen_avoidsFakeFallbackAverageAndAdaptsReplayLabelPerMode() {
+    fun quizScreen_practiceModeFavoriteAndHintControlsInvokeCallbacks() {
+        var hintClicked = false
+        var favoriteToggledId: String? = null
+        val q = Question(
+            id = "q_ui_1",
+            questionText = "ما حاصل 7 × 8؟",
+            options = listOf("54", "56", "64", "48"),
+            correctIndex = 1,
+            explanation = "7 × 8 = 56",
+            category = QuizCategory.MATH,
+            difficulty = DifficultyLevel.EASY,
+            minAge = 7,
+            maxAge = 99
+        )
+
+        composeTestRule.setContent {
+            EkhtabirZakaakTheme(darkTheme = true) {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    QuizScreen(
+                        quizState = QuizSessionState(
+                            category = QuizCategory.MATH,
+                            isPracticeMode = true,
+                            questions = listOf(q),
+                            currentIndex = 0,
+                            hintsRemaining = 3
+                        ),
+                        onSubmitAnswer = {},
+                        onNextQuestion = {},
+                        onExitQuiz = {},
+                        onToggleFavorite = { favoriteToggledId = it.id },
+                        onUseHint = { hintClicked = true }
+                    )
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithText("وضع التدريب الهادئ", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("quiz_favorite_button").performClick()
+        composeTestRule.onNodeWithTag("quiz_hint_button").performClick()
+
+        assertEquals("q_ui_1", favoriteToggledId)
+        assertTrue(hintClicked)
+    }
+
+    @Test
+    fun resultScreen_showsBreakdownReviewAccordionBonusAndDisclaimer() {
+        val sampleQ = Question(
+            id = "res_q1",
+            questionText = "ما عاصمة مصر؟",
+            options = listOf("القاهرة", "الرياض", "تونس", "عمّان"),
+            correctIndex = 0,
+            explanation = "القاهرة هي عاصمة جمهورية مصر العربية.",
+            category = QuizCategory.GEOGRAPHY,
+            difficulty = DifficultyLevel.EASY,
+            minAge = 6,
+            maxAge = 99
+        )
         val modeState = QuizSessionState(
             category = QuizCategory.COMPREHENSIVE,
             isDailyChallenge = true,
+            questions = listOf(sampleQ),
+            results = listOf(
+                QuestionAnswerResult(
+                    question = sampleQ,
+                    selectedIndex = 0,
+                    isCorrect = true,
+                    timeSpentSeconds = 3,
+                    basePoints = 10,
+                    speedBonus = 5,
+                    difficultyAtTime = DifficultyLevel.EASY
+                )
+            ),
+            totalScoreAccumulated = 115,
+            dailyBonusPoints = 100,
             averageResponseTimeSeconds = 0f
         )
 
@@ -153,6 +225,10 @@ class ScreensUiTest {
 
         composeTestRule.onNodeWithText("0.0", substring = true).performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithText("2.8", substring = true).assertDoesNotExist()
+        composeTestRule.onNodeWithText("+100", substring = true).performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("toggle_review_questions").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("ما عاصمة مصر؟", substring = true).performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("share_result_button").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("play_again_button").performScrollTo().assertTextContains("تدريب شامل إضافي", substring = true)
     }
 
@@ -173,7 +249,7 @@ class ScreensUiTest {
                 }
             }
         }
-        composeTestRule.onNodeWithTag("play_again_button").assertTextContains("ومضة فائقة جديدة", substring = true)
+        composeTestRule.onNodeWithTag("play_again_button").performScrollTo().assertTextContains("ومضة فائقة جديدة", substring = true)
     }
 
     @Test
@@ -193,19 +269,26 @@ class ScreensUiTest {
                 }
             }
         }
-        composeTestRule.onNodeWithTag("play_again_button").assertTextContains("مراجعة الأخطاء المتبقية", substring = true)
+        composeTestRule.onNodeWithTag("play_again_button").performScrollTo().assertTextContains("مراجعة الأخطاء المتبقية", substring = true)
     }
 
     @Test
-    fun settingsScreen_opensAboutTermsPrivacyPopups_selectsPalette_andHandlesIntentsSafely() {
+    fun settingsScreen_opensAboutTermsPrivacyPopups_selectsPaletteAndThemeMode_andHandlesIntentsSafely() {
         var selectedPalette: String? = null
+        var selectedThemeMode: String? = null
+        var importPackTriggered = false
+        var exportBackupTriggered = false
         val sampleProfile = UserProfileEntity(
             name = "عمر",
             birthYear = 2012,
             birthMonth = 1,
             birthDay = 1,
             calculatedAge = 12,
-            ageGroup = 3
+            ageGroup = 3,
+            themeMode = "SYSTEM"
+        )
+        val packs = listOf(
+            QuestionPackInfo("pack_iq_1000", "حزمة الذكاء", "iq-quiz-1000.json", 999, false)
         )
 
         composeTestRule.setContent {
@@ -214,10 +297,14 @@ class ScreensUiTest {
                     SettingsScreen(
                         userProfile = sampleProfile,
                         currentScreen = ScreenDestination.Settings,
+                        packSummaries = packs,
                         onNavigateTab = {},
                         onNavigateToEditProfile = {},
                         onUpdateSettings = { _, _, _, _ -> },
+                        onUpdateThemeMode = { selectedThemeMode = it },
                         onSelectThemePalette = { selectedPalette = it },
+                        onExportBackupClick = { exportBackupTriggered = true },
+                        onImportQuestionPackClick = { importPackTriggered = true },
                         onResetProgress = {},
                         onClearAllData = {}
                     )
@@ -228,6 +315,16 @@ class ScreensUiTest {
         // Theme palette selection
         composeTestRule.onNodeWithText("الزمرد الذكي").performScrollTo().performClick()
         assertEquals("cyber_emerald", selectedPalette)
+
+        // 3-Way ThemeMode selection
+        composeTestRule.onNodeWithTag("theme_mode_dark").performScrollTo().performClick()
+        assertEquals("DARK", selectedThemeMode)
+
+        // Offline Pack Import & Backup Export SAF buttons
+        composeTestRule.onNodeWithTag("btn_import_question_pack").performScrollTo().performClick()
+        assertTrue(importPackTriggered)
+        composeTestRule.onNodeWithTag("btn_export_backup").performScrollTo().performClick()
+        assertTrue(exportBackupTriggered)
 
         // About popup + version matches BuildConfig
         composeTestRule.onNodeWithTag("btn_about_app_card").performScrollTo().performClick()

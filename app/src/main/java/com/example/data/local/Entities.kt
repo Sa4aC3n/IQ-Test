@@ -26,7 +26,8 @@ data class UserProfileEntity(
     val isVibrationEnabled: Boolean = true,
     val isDarkMode: Boolean = false,
     val isDailyReminderEnabled: Boolean = true,
-    val themePaletteId: String = "cosmic_violet"
+    val themePaletteId: String = "cognitive_navy",
+    val themeMode: String = "SYSTEM" // "SYSTEM", "LIGHT", "DARK"
 )
 
 @Entity(tableName = "quiz_history")
@@ -89,3 +90,22 @@ data class AnsweredQuestionEntity(
     val answeredAt: Long = System.currentTimeMillis()
 )
 
+@Entity(tableName = "favorite_questions")
+data class FavoriteQuestionEntity(
+    @PrimaryKey val questionId: String,
+    val questionText: String,
+    val optionsJson: String,
+    val correctIndex: Int,
+    val explanation: String,
+    val categoryId: String,
+    val difficultyStr: String,
+    val subCategory: String = "",
+    val savedAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "saved_session")
+data class SavedQuizSessionEntity(
+    @PrimaryKey val id: Int = 1,
+    val sessionJson: String,
+    val savedAt: Long = System.currentTimeMillis()
+)

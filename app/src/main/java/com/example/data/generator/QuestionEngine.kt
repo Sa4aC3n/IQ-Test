@@ -66,17 +66,19 @@ object QuestionEngine {
     ): List<Question> {
         val result = mutableListOf<Question>()
         val usedIds = mutableSetOf<String>()
+        val usedSignatures = excludedSignatures.toMutableSet()
 
         fun pickOrGenerate(cat: QuizCategory, diff: DifficultyLevel): Question {
             val candidates = staticPool.filter { q ->
                 q.category == cat &&
                         !usedIds.contains(q.id) &&
-                        !excludedSignatures.contains(computeQuestionSignature(q.questionText)) &&
+                        !usedSignatures.contains(computeQuestionSignature(q.questionText)) &&
                         (userAge in q.minAge..q.maxAge || (userAge >= 18 && q.minAge <= userAge && q.maxAge >= 99))
             }
             val picked = candidates.randomOrNull()
             val finalQ = picked ?: generateDynamicQuestion(cat, userAge, diff)
             usedIds.add(finalQ.id)
+            usedSignatures.add(computeQuestionSignature(finalQ.questionText))
             return finalQ.shuffledOptions()
         }
 

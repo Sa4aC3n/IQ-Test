@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -21,9 +23,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Star
+import com.example.ui.theme.AppIcons
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -34,6 +35,7 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -84,6 +86,12 @@ fun RegistrationScreen(
     var monthExpanded by remember { mutableStateOf(false) }
     var dayExpanded by remember { mutableStateOf(false) }
 
+    val maxDaysInMonth by remember(selectedYear, selectedMonth) {
+        derivedStateOf {
+            AppRepository.daysInMonth(selectedYear, selectedMonth)
+        }
+    }
+
     val calculatedAge by remember {
         derivedStateOf {
             AppRepository.calculateAge(selectedYear, selectedMonth, selectedDay)
@@ -108,6 +116,8 @@ fun RegistrationScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding()
     ) {
         Column(
             modifier = Modifier
@@ -230,7 +240,7 @@ fun RegistrationScreen(
                 Column(modifier = Modifier.padding(20.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.Default.CalendarMonth,
+                            imageVector = AppIcons.CalendarMonth,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp)
@@ -264,14 +274,14 @@ fun RegistrationScreen(
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = dayExpanded) },
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier
-                                    .menuAnchor()
+                                    .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                                     .fillMaxWidth()
                             )
                             ExposedDropdownMenu(
                                 expanded = dayExpanded,
                                 onDismissRequest = { dayExpanded = false }
                             ) {
-                                (1..31).forEach { day ->
+                                (1..maxDaysInMonth).forEach { day ->
                                     DropdownMenuItem(
                                         text = { Text("$day") },
                                         onClick = {
@@ -297,7 +307,7 @@ fun RegistrationScreen(
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = monthExpanded) },
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier
-                                    .menuAnchor()
+                                    .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                                     .fillMaxWidth()
                             )
                             ExposedDropdownMenu(
@@ -309,6 +319,7 @@ fun RegistrationScreen(
                                         text = { Text(monthName) },
                                         onClick = {
                                             selectedMonth = index + 1
+                                            selectedDay = AppRepository.clampDayOfMonth(selectedYear, selectedMonth, selectedDay)
                                             monthExpanded = false
                                         }
                                     )
@@ -330,7 +341,7 @@ fun RegistrationScreen(
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = yearExpanded) },
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier
-                                    .menuAnchor()
+                                    .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                                     .fillMaxWidth()
                             )
                             ExposedDropdownMenu(
@@ -342,6 +353,7 @@ fun RegistrationScreen(
                                         text = { Text("$year") },
                                         onClick = {
                                             selectedYear = year
+                                            selectedDay = AppRepository.clampDayOfMonth(selectedYear, selectedMonth, selectedDay)
                                             yearExpanded = false
                                         }
                                     )

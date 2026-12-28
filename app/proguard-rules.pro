@@ -1,21 +1,33 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# =============================================================================
+# R8 / ProGuard Configuration for IQ-Test (اختبر ذكاءك)
+# Targeted, minimal keep rules for high Obfuscation, Shrinking & Optimization.
+# =============================================================================
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Preserve line numbers and anonymized source file names for crash symbolication
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Room Database: keep generated implementation & database class instantiated via reflection
+-keep class com.example.data.local.AppDatabase { *; }
+-keep class com.example.data.local.AppDatabase_Impl { *; }
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Keep BroadcastReceivers declared in AndroidManifest.xml (AAPT2 also keeps these)
+-keep class com.example.util.BootReceiver { <init>(); }
+-keep class com.example.util.DailyReminderReceiver { <init>(); }
+
+# Enum values used via QuizCategory.valueOf(...) and DifficultyLevel.valueOf(...)
+-keepclassmembers enum com.example.domain.model.QuizCategory {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+-keepclassmembers enum com.example.domain.model.DifficultyLevel {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+
+# Remove any accidental debug Log calls in release builds
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+}

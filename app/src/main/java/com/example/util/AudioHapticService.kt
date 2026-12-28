@@ -4,15 +4,16 @@ import android.content.Context
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Build
-import android.os.CombinedVibration
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 
-class AudioHapticService(private val context: Context) {
+class AudioHapticService(context: Context) {
 
+    @Volatile
     private var toneGenerator: ToneGenerator? = null
-    private val vibrator: Vibrator? = try {
+
+    private val vibrator: Vibrator? = runCatching {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val vibratorManager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
             vibratorManager?.defaultVibrator
@@ -20,88 +21,76 @@ class AudioHapticService(private val context: Context) {
             @Suppress("DEPRECATION")
             context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
         }
-    } catch (_: Exception) {
-        null
-    }
+    }.getOrNull()
 
-    init {
-        try {
-            toneGenerator = ToneGenerator(AudioManager.STREAM_MUSIC, 70)
-        } catch (_: Exception) {
-            toneGenerator = null
+    private fun ensureToneGenerator(): ToneGenerator? {
+        val current = toneGenerator
+        if (current != null) return current
+        return synchronized(this) {
+            toneGenerator ?: runCatching {
+                ToneGenerator(AudioManager.STREAM_MUSIC, 70)
+            }.getOrNull().also { toneGenerator = it }
         }
     }
 
-    fun playCorrectSound(enabled: Boolean) {
+    private fun playTone(enabled: Boolean, toneType: Int, durationMs: Int) {
         if (!enabled) return
-        try {
-            toneGenerator?.startTone(ToneGenerator.TONE_PROP_BEEP2, 180)
-        } catch (_: Exception) { }
+        runCatching {
+            ensureToneGenerator()?.startTone(toneType, durationMs)
+        }
     }
 
-    fun playWrongSound(enabled: Boolean) {
-        if (!enabled) return
-        try {
-            toneGenerator?.startTone(ToneGenerator.TONE_PROP_NACK, 250)
-        } catch (_: Exception) { }
-    }
-
-    fun playLevelUpSound(enabled: Boolean) {
-        if (!enabled) return
-        try {
-            toneGenerator?.startTone(ToneGenerator.TONE_PROP_PROMPT, 300)
-        } catch (_: Exception) { }
-    }
-
-    fun playTimerWarningSound(enabled: Boolean) {
-        if (!enabled) return
-        try {
-            toneGenerator?.startTone(ToneGenerator.TONE_PROP_BEEP, 80)
-        } catch (_: Exception) { }
-    }
-
-    fun playCelebrationSound(enabled: Boolean) {
-        if (!enabled) return
-        try {
-            toneGenerator?.startTone(ToneGenerator.TONE_PROP_ACK, 400)
-        } catch (_: Exception) { }
-    }
+    fun playCorrectSound(enabled: Boolean) = playTone(enabled, ToneGenerator.TONE_PROP_BEEP2, 180)
+    fun playWrongSound(enabled: Boolean) = playTone(enabled, ToneGenerator.TONE_PROP_NACK, 250)
+    fun playLevelUpSound(enabled: Boolean) = playTone(enabled, ToneGenerator.TONE_PROP_PROMPT, 300)
+    fun playTimerWarningSound(enabled: Boolean) = playTone(enabled, ToneGenerator.TONE_PROP_BEEP, 80)
+    fun playCelebrationSound(enabled: Boolean) = playTone(enabled, ToneGenerator.TONE_PROP_ACK, 400)
 
     fun vibrateSuccess(enabled: Boolean) {
-        if (!enabled || vibrator == null) return
-        try {
+        if (!enabled) return
+        val vib = vibrator ?: return
+        runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                vibrator.vibrate(VibrationEffect.createOneShot(80, VibrationEffect.DEFAULT_AMPLITUDE))
+                vib.vibrate(VibrationEffect.createOneShot(80, VibrationEffect.DEFAULT_AMPLITUDE))
             } else {
                 @Suppress("DEPRECATION")
-                vibrator.vibrate(80)
+                vib.vibrate(80)
             }
-        } catch (_: Exception) { }
+        }
     }
 
     fun vibrateFailure(enabled: Boolean) {
-        if (!enabled || vibrator == null) return
-        try {
+        if (!enabled) return
+        val vib = vibrator ?: return
+        runCatching {
+            val timings = longArrayOf(0, 70, 50, 90)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val timings = longArrayOf(0, 70, 50, 90)
-                vibrator.vibrate(VibrationEffect.createWaveform(timings, -1))
+                vib.vibrate(VibrationEffect.createWaveform(timings, -1))
             } else {
                 @Suppress("DEPRECATION")
-                vibrator.vibrate(longArrayOf(0, 70, 50, 90), -1)
+                vib.vibrate(timings, -1)
             }
-        } catch (_: Exception) { }
+        }
     }
 
     fun vibrateLevelUp(enabled: Boolean) {
-        if (!enabled || vibrator == null) return
-        try {
+        if (!enabled) return
+        val vib = vibrator ?: return
+        runCatching {
+            val timings = longArrayOf(0, 100, 50, 100, 50, 150)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val timings = longArrayOf(0, 100, 50, 100, 50, 150)
-                vibrator.vibrate(VibrationEffect.createWaveform(timings, -1))
+                vib.vibrate(VibrationEffect.createWaveform(timings, -1))
             } else {
                 @Suppress("DEPRECATION")
-                vibrator.vibrate(longArrayOf(0, 100, 50, 100, 50, 150), -1)
+                vib.vibrate(timings, -1)
             }
-        } catch (_: Exception) { }
+        }
+    }
+
+    fun release() {
+        synchronized(this) {
+            runCatching { toneGenerator?.release() }
+            toneGenerator = null
+        }
     }
 }

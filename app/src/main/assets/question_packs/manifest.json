@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 2,
+  "appName": "اختبر ذكاءك",
+  "totalQuestions": 2711,
+  "packs": [
+    {
+      "packId": "pack_core_official",
+      "titleAr": "البنك الرسمي الأساسي والمنقّح",
+      "file": "pack_core_official.json",
+      "source": "question_bank.json",
+      "audience": "all",
+      "count": 289,
+      "categories": [
+        "math",
+        "general",
+        "intelligence",
+        "religion",
+        "science",
+        "history",
+        "geography",
+        "comprehensive",
+        "arabic_lang"
+      ]
+    },
+    {
+      "packId": "pack_iq_1000",
+      "titleAr": "بنك الذكاء والمنطق والأنماط",
+      "file": "pack_iq_1000.json",
+      "source": "iq-quiz-1000.json",
+      "audience": "general",
+      "count": 999,
+      "categories": [
+        "intelligence",
+        "math"
+      ]
+    },
+    {
+      "packId": "pack_religious_500",
+      "titleAr": "بنك الثقافة الإسلامية والقرآن والسيرة",
+      "file": "pack_religious_500.json",
+      "source": "religious-quiz-500-v2.json",
+      "audience": "general",
+      "count": 486,
+      "categories": [
+        "religion"
+      ]
+    },
+    {
+      "packId": "pack_kids_1000",
+      "titleAr": "بنك الصغار والناشئة المتدرج",
+      "file": "pack_kids_1000.json",
+      "source": "kids-quiz-1000.json",
+      "audience": "children",
+      "count": 937,
+      "categories": [
+        "geography",
+        "math",
+        "religion",
+        "general",
+        "science",
+        "arabic_lang"
+      ]
+    }
+  ]
+}

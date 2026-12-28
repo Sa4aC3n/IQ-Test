@@ -7,6 +7,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.Update
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -23,6 +25,22 @@ interface UserProfileDao {
     @Update
     suspend fun updateProfile(profile: UserProfileEntity)
 
+    @Query(
+        "UPDATE user_profile SET isSoundEnabled = :sound, isVibrationEnabled = :vibration, " +
+            "isDailyReminderEnabled = :dailyReminder WHERE id = 1"
+    )
+    suspend fun updatePreferencesColumns(
+        sound: Boolean,
+        vibration: Boolean,
+        dailyReminder: Boolean
+    )
+
+    @Query("UPDATE user_profile SET themeMode = :themeMode, isDarkMode = :isDarkMode WHERE id = 1")
+    suspend fun updateThemeModeColumn(themeMode: String, isDarkMode: Boolean)
+
+    @Query("UPDATE user_profile SET themePaletteId = :paletteId WHERE id = 1")
+    suspend fun updateThemePaletteColumn(paletteId: String)
+
     @Query("DELETE FROM user_profile")
     suspend fun clearProfile()
 }
@@ -31,6 +49,9 @@ interface UserProfileDao {
 interface QuizHistoryDao {
     @Query("SELECT * FROM quiz_history ORDER BY timestamp DESC")
     fun getAllHistory(): Flow<List<QuizHistoryEntity>>
+
+    @Query("SELECT * FROM quiz_history ORDER BY timestamp DESC")
+    suspend fun getAllHistoryDirect(): List<QuizHistoryEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertHistory(history: QuizHistoryEntity)
@@ -43,6 +64,9 @@ interface QuizHistoryDao {
 interface ChallengeHistoryDao {
     @Query("SELECT * FROM challenge_history ORDER BY timestamp DESC")
     fun getAllChallenges(): Flow<List<ChallengeHistoryEntity>>
+
+    @Query("SELECT * FROM challenge_history ORDER BY timestamp DESC")
+    suspend fun getAllChallengesDirect(): List<ChallengeHistoryEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertChallenge(challenge: ChallengeHistoryEntity)
@@ -59,11 +83,20 @@ interface AchievementDao {
     @Query("SELECT * FROM achievements")
     fun getAllAchievements(): Flow<List<AchievementEntity>>
 
+    @Query("SELECT * FROM achievements")
+    suspend fun getAllAchievementsDirect(): List<AchievementEntity>
+
+    @Query("SELECT * FROM achievements WHERE id = :id LIMIT 1")
+    suspend fun getAchievementById(id: String): AchievementEntity?
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertDefaultAchievements(achievements: List<AchievementEntity>)
 
+    /**
+     * Returns the number of rows updated (1 if newly unlocked, 0 if already unlocked).
+     */
     @Query("UPDATE achievements SET isUnlocked = 1, unlockedAt = :timestamp WHERE id = :id AND isUnlocked = 0")
-    suspend fun unlockAchievement(id: String, timestamp: Long = System.currentTimeMillis())
+    suspend fun unlockAchievement(id: String, timestamp: Long = System.currentTimeMillis()): Int
 
     @Query("DELETE FROM achievements")
     suspend fun clearAchievements()
@@ -76,6 +109,9 @@ interface MistakeDao {
 
     @Query("SELECT * FROM mistakes ORDER BY lastMistakeTimestamp DESC")
     suspend fun getAllMistakesDirect(): List<MistakeEntity>
+
+    @Query("SELECT * FROM mistakes WHERE questionId = :questionId LIMIT 1")
+    suspend fun getMistakeById(questionId: String): MistakeEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertOrUpdateMistake(mistake: MistakeEntity)
@@ -99,6 +135,42 @@ interface AnsweredQuestionDao {
     suspend fun clearAnswered()
 }
 
+@Dao
+interface FavoriteQuestionDao {
+    @Query("SELECT * FROM favorite_questions ORDER BY savedAt DESC")
+    fun getAllFavorites(): Flow<List<FavoriteQuestionEntity>>
+
+    @Query("SELECT * FROM favorite_questions ORDER BY savedAt DESC")
+    suspend fun getAllFavoritesDirect(): List<FavoriteQuestionEntity>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM favorite_questions WHERE questionId = :questionId)")
+    suspend fun isFavorite(questionId: String): Boolean
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertFavorite(favorite: FavoriteQuestionEntity)
+
+    @Query("DELETE FROM favorite_questions WHERE questionId = :questionId")
+    suspend fun deleteFavorite(questionId: String)
+
+    @Query("DELETE FROM favorite_questions")
+    suspend fun clearFavorites()
+}
+
+@Dao
+interface SavedSessionDao {
+    @Query("SELECT * FROM saved_session WHERE id = 1 LIMIT 1")
+    fun observeSavedSession(): Flow<SavedQuizSessionEntity?>
+
+    @Query("SELECT * FROM saved_session WHERE id = 1 LIMIT 1")
+    suspend fun getSavedSessionDirect(): SavedQuizSessionEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveSession(session: SavedQuizSessionEntity)
+
+    @Query("DELETE FROM saved_session")
+    suspend fun clearSession()
+}
+
 @Database(
     entities = [
         UserProfileEntity::class,
@@ -106,10 +178,12 @@ interface AnsweredQuestionDao {
         ChallengeHistoryEntity::class,
         AchievementEntity::class,
         MistakeEntity::class,
-        AnsweredQuestionEntity::class
+        AnsweredQuestionEntity::class,
+        FavoriteQuestionEntity::class,
+        SavedQuizSessionEntity::class
     ],
-    version = 5,
-    exportSchema = false
+    version = 6,
+    exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun userProfileDao(): UserProfileDao
@@ -118,4 +192,45 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun achievementDao(): AchievementDao
     abstract fun mistakeDao(): MistakeDao
     abstract fun answeredQuestionDao(): AnsweredQuestionDao
+    abstract fun favoriteQuestionDao(): FavoriteQuestionDao
+    abstract fun savedSessionDao(): SavedSessionDao
+
+    companion object {
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE user_profile ADD COLUMN themeMode TEXT NOT NULL DEFAULT 'SYSTEM'"
+                )
+                db.execSQL(
+                    "UPDATE user_profile SET themeMode = CASE WHEN isDarkMode = 1 THEN 'DARK' ELSE 'SYSTEM' END"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `favorite_questions` (
+                        `questionId` TEXT NOT NULL,
+                        `questionText` TEXT NOT NULL,
+                        `optionsJson` TEXT NOT NULL,
+                        `correctIndex` INTEGER NOT NULL,
+                        `explanation` TEXT NOT NULL,
+                        `categoryId` TEXT NOT NULL,
+                        `difficultyStr` TEXT NOT NULL,
+                        `subCategory` TEXT NOT NULL,
+                        `savedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`questionId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `saved_session` (
+                        `id` INTEGER NOT NULL,
+                        `sessionJson` TEXT NOT NULL,
+                        `savedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+    }
 }

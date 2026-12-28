@@ -1,16 +1,19 @@
 package com.example.util
 
+import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
 
@@ -21,8 +24,22 @@ object DailyNotificationHelper {
     const val NOTIFICATION_ID = 2026
     const val EXTRA_OPEN_DAILY_CHALLENGE = "extra_open_daily_challenge"
 
+    @Volatile
+    private var activePreviewPlayer: MediaPlayer? = null
+
     fun getNotificationSoundUri(context: Context): Uri {
         return Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/${R.raw.daily_challenge_reminder}")
+    }
+
+    fun hasNotificationPermission(context: Context): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
     }
 
     fun createNotificationChannel(context: Context) {
@@ -44,16 +61,21 @@ object DailyNotificationHelper {
                 setSound(soundUri, audioAttributes)
             }
 
-            val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val notificationManager =
+                context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
             notificationManager.createNotificationChannel(channel)
         }
     }
 
-    fun showDailyReminderNotification(context: Context) {
+    fun showDailyReminderNotification(context: Context): Boolean {
+        if (!hasNotificationPermission(context)) {
+            return false
+        }
+
         createNotificationChannel(context)
 
         val intent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(EXTRA_OPEN_DAILY_CHALLENGE, true)
         }
 
@@ -95,19 +117,52 @@ object DailyNotificationHelper {
             )
             .build()
 
-        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        notificationManager.notify(NOTIFICATION_ID, notification)
+        val notificationManager =
+            context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return false
+        return runCatching {
+            notificationManager.notify(NOTIFICATION_ID, notification)
+            true
+        }.getOrDefault(false)
     }
 
     fun playPreviewSound(context: Context) {
-        try {
-            val mediaPlayer: MediaPlayer? = MediaPlayer.create(context, R.raw.daily_challenge_reminder)
-            mediaPlayer?.setOnCompletionListener { mp: MediaPlayer ->
-                try {
-                    mp.release()
-                } catch (_: Exception) { }
+        synchronized(this) {
+            releasePreviewPlayerLocked()
+            runCatching {
+                val player = MediaPlayer.create(context.applicationContext, R.raw.daily_challenge_reminder)
+                    ?: return
+                activePreviewPlayer = player
+                player.setOnCompletionListener { mp ->
+                    synchronized(this@DailyNotificationHelper) {
+                        runCatching { mp.release() }
+                        if (activePreviewPlayer === mp) activePreviewPlayer = null
+                    }
+                }
+                player.setOnErrorListener { mp, _, _ ->
+                    synchronized(this@DailyNotificationHelper) {
+                        runCatching { mp.release() }
+                        if (activePreviewPlayer === mp) activePreviewPlayer = null
+                    }
+                    true
+                }
+                player.start()
             }
-            mediaPlayer?.start()
-        } catch (_: Exception) { }
+        }
+    }
+
+    fun stopPreviewSound() {
+        synchronized(this) {
+            releasePreviewPlayerLocked()
+        }
+    }
+
+    private fun releasePreviewPlayerLocked() {
+        activePreviewPlayer?.let { existing ->
+            runCatching {
+                if (existing.isPlaying) existing.stop()
+                existing.release()
+            }
+        }
+        activePreviewPlayer = null
     }
 }

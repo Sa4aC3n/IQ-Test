@@ -1,0 +1,722 @@
+{
+  "generatedAt": "2026-12-28T04:10:59.434Z",
+  "schemaVersion": 2,
+  "importedFilesCount": 3,
+  "coreBaseCount": 289,
+  "importedRawTotal": 2500,
+  "totalAcceptedQuestions": 2711,
+  "importedAcceptedCount": 2422,
+  "normalizedNonStringOptionsCount": 114,
+  "patchedItemsCount": 9,
+  "duplicatesSkippedCount": 78,
+  "quarantinedForReviewCount": 0,
+  "rejectedInvalidCount": 0,
+  "packs": [
+    {
+      "packId": "pack_core_official",
+      "titleAr": "البنك الرسمي الأساسي والمنقّح",
+      "file": "pack_core_official.json",
+      "source": "question_bank.json",
+      "audience": "all",
+      "count": 289,
+      "categories": [
+        "math",
+        "general",
+        "intelligence",
+        "religion",
+        "science",
+        "history",
+        "geography",
+        "comprehensive",
+        "arabic_lang"
+      ]
+    },
+    {
+      "packId": "pack_iq_1000",
+      "titleAr": "بنك الذكاء والمنطق والأنماط",
+      "file": "pack_iq_1000.json",
+      "source": "iq-quiz-1000.json",
+      "audience": "general",
+      "count": 999,
+      "categories": [
+        "intelligence",
+        "math"
+      ]
+    },
+    {
+      "packId": "pack_religious_500",
+      "titleAr": "بنك الثقافة الإسلامية والقرآن والسيرة",
+      "file": "pack_religious_500.json",
+      "source": "religious-quiz-500-v2.json",
+      "audience": "general",
+      "count": 486,
+      "categories": [
+        "religion"
+      ]
+    },
+    {
+      "packId": "pack_kids_1000",
+      "titleAr": "بنك الصغار والناشئة المتدرج",
+      "file": "pack_kids_1000.json",
+      "source": "kids-quiz-1000.json",
+      "audience": "children",
+      "count": 937,
+      "categories": [
+        "geography",
+        "math",
+        "religion",
+        "general",
+        "science",
+        "arabic_lang"
+      ]
+    }
+  ],
+  "categoryDistribution": {
+    "math": 427,
+    "general": 240,
+    "intelligence": 922,
+    "religion": 709,
+    "science": 161,
+    "history": 15,
+    "geography": 130,
+    "comprehensive": 4,
+    "arabic_lang": 103
+  },
+  "difficultyDistribution": {
+    "easy": 856,
+    "medium": 823,
+    "hard": 537,
+    "genius": 495
+  },
+  "patchedItems": [
+    {
+      "source": "iq-quiz-1000.json",
+      "id": "IQ2-L04-02",
+      "note": "تصحيح خطأ حسابي مؤكد: 67 + 25 = 92 (الخيار index 2) بدل 88.",
+      "beforeQuestion": "ما العدد التالي في النمط: 2، 7، 16، 29، 46، 67، ؟",
+      "afterQuestion": "ما العدد التالي في النمط: 2، 7، 16، 29، 46، 67، ؟",
+      "beforeCorrectIndex": 3,
+      "afterCorrectIndex": 2
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-GEO-L01-01",
+      "note": "إعادة صياغة لمنع كشف اسم المدينة (القاهرة) داخل نص السؤال.",
+      "beforeQuestion": "في أي مدينة مصرية يوجد برج القاهرة؟",
+      "afterQuestion": "في أي مدينة مصرية يقع البرج الشهير على جزيرة الزمالك بنهر النيل؟",
+      "beforeCorrectIndex": 1,
+      "afterCorrectIndex": 1
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K-REL-L03-03",
+      "note": "إعادة صياغة لمنع كشف اسم النبي يوسف عليه السلام داخل نص السؤال.",
+      "beforeQuestion": "من فسر حلم ملك مصر في قصة يوسف عليه السلام؟",
+      "afterQuestion": "من النبي الذي فسّر حلم ملك مصر بالبقرات السبع والسنبلات السبع؟",
+      "beforeCorrectIndex": 2,
+      "afterCorrectIndex": 2
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K-SPORT-L03-07",
+      "note": "إعادة صياغة لمنع كشف الإجابة (الريشة) داخل نص السؤال.",
+      "beforeQuestion": "ما اسم الكرة ذات الريش في رياضة الريشة الطائرة؟",
+      "afterQuestion": "ما اسم الأداة المخروطية الخفيفة التي يُلعب بها بالمضرب في رياضة البادمنتون؟",
+      "beforeCorrectIndex": 0,
+      "afterCorrectIndex": 0
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K-SPORT-L03-09",
+      "note": "إعادة صياغة لمنع كشف الإجابة (الجلة) داخل نص السؤال.",
+      "beforeQuestion": "ما الأداة الثقيلة المستديرة التي يرميها الرياضي في دفع الجلة؟",
+      "afterQuestion": "ما اسم الكرة المعدنية الثقيلة التي يدفعها الرياضي لأبعد مسافة في ألعاب القوى؟",
+      "beforeCorrectIndex": 2,
+      "afterCorrectIndex": 2
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-SPORT-L03-06",
+      "note": "إعادة صياغة لمنع كشف الإجابة (القرص) داخل نص السؤال.",
+      "beforeQuestion": "ما الأداة الدائرية المسطحة التي يرميها الرياضي في منافسة رمي القرص؟",
+      "afterQuestion": "ما اسم الأداة الدائرية المسطحة التي يرميها الرياضي في مسابقات الرمي بألعاب القوى؟",
+      "beforeCorrectIndex": 1,
+      "afterCorrectIndex": 1
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-SPORT-L03-07",
+      "note": "إعادة صياغة لمنع كشف الإجابة (الرمح) داخل نص السؤال.",
+      "beforeQuestion": "ما الأداة الطويلة المدببة التي تُرمى في منافسة رمي الرمح؟",
+      "afterQuestion": "ما اسم الأداة الطويلة المدببة التي يرميها الرياضي لأبعد مسافة في ألعاب القوى؟",
+      "beforeCorrectIndex": 2,
+      "afterCorrectIndex": 2
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K-GEO-L04-04",
+      "note": "إعادة صياغة لمنع كشف اسم الدولة (الصين) داخل نص السؤال.",
+      "beforeQuestion": "في أي دولة يوجد سور الصين العظيم؟",
+      "afterQuestion": "في أي دولة آسيوية يقع السور التاريخي العظيم الممتد لآلاف الكيلومترات؟",
+      "beforeCorrectIndex": 0,
+      "afterCorrectIndex": 0
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L07-01",
+      "note": "إعادة صياغة لمنع كشف الإجابة داخل نص السؤال.",
+      "beforeQuestion": "ماذا ألقى إخوة يوسف عليه السلام في البئر؟",
+      "afterQuestion": "ماذا ألقى أبناء يعقوب عليه السلام في الجُبّ (البئر)؟",
+      "beforeCorrectIndex": 2,
+      "afterCorrectIndex": 2
+    }
+  ],
+  "duplicates": [
+    {
+      "source": "iq-quiz-1000.json",
+      "id": "IQ2-L03-35",
+      "duplicateOf": "pack_iq_1000:IQ2-L01-26",
+      "type": "duplicate_text",
+      "question": "مطرقة : مسمار :: مفك : ؟"
+    },
+    {
+      "source": "religious-quiz-500-v2.json",
+      "id": "L01Q02",
+      "duplicateOf": "pack_core_official:CUR-134",
+      "type": "duplicate_text",
+      "question": "كم عدد سور القرآن الكريم؟"
+    },
+    {
+      "source": "religious-quiz-500-v2.json",
+      "id": "L01Q08",
+      "duplicateOf": "pack_core_official:CUR-142",
+      "type": "duplicate_text",
+      "question": "من الملك الذي نزل بالوحي على النبي محمد ﷺ؟"
+    },
+    {
+      "source": "religious-quiz-500-v2.json",
+      "id": "L01Q09",
+      "duplicateOf": "pack_core_official:CUR-163",
+      "type": "duplicate_text",
+      "question": "كم عدد الصلوات المفروضة في اليوم والليلة؟"
+    },
+    {
+      "source": "religious-quiz-500-v2.json",
+      "id": "L01Q11",
+      "duplicateOf": "pack_core_official:CUR-143",
+      "type": "duplicate_text",
+      "question": "من أول زوجات النبي محمد ﷺ؟"
+    },
+    {
+      "source": "religious-quiz-500-v2.json",
+      "id": "L01Q13",
+      "duplicateOf": "pack_core_official:CUR-136",
+      "type": "duplicate_text",
+      "question": "ما أطول سورة في القرآن الكريم؟"
+    },
+    {
+      "source": "religious-quiz-500-v2.json",
+      "id": "L01Q17",
+      "duplicateOf": "pack_core_official:CUR-144",
+      "type": "duplicate_text",
+      "question": "من أول الخلفاء الراشدين؟"
+    },
+    {
+      "source": "religious-quiz-500-v2.json",
+      "id": "L01Q18",
+      "duplicateOf": "pack_core_official:CUR-153",
+      "type": "duplicate_text",
+      "question": "من النبي الذي ابتلعه الحوت؟"
+    },
+    {
+      "source": "religious-quiz-500-v2.json",
+      "id": "L01Q21",
+      "duplicateOf": "pack_core_official:AG2-REL-02",
+      "type": "duplicate_text",
+      "question": "كم عدد أركان الإسلام؟"
+    },
+    {
+      "source": "religious-quiz-500-v2.json",
+      "id": "L01Q22",
+      "duplicateOf": "pack_core_official:CUR-150",
+      "type": "duplicate_text",
+      "question": "كم عدد أركان الإيمان؟"
+    },
+    {
+      "source": "religious-quiz-500-v2.json",
+      "id": "L02Q13",
+      "duplicateOf": "pack_core_official:CUR-138",
+      "type": "duplicate_text",
+      "question": "ما السورة التي لا تبدأ بالبسملة؟"
+    },
+    {
+      "source": "religious-quiz-500-v2.json",
+      "id": "L02Q21",
+      "duplicateOf": "pack_core_official:AG3-REL-02",
+      "type": "duplicate_text",
+      "question": "كم عدد ركعات صلاة الظهر؟"
+    },
+    {
+      "source": "religious-quiz-500-v2.json",
+      "id": "L03Q01",
+      "duplicateOf": "pack_core_official:AG2-REL-05",
+      "type": "duplicate_text",
+      "question": "كم عدد أجزاء القرآن الكريم؟"
+    },
+    {
+      "source": "religious-quiz-500-v2.json",
+      "id": "L03Q04",
+      "duplicateOf": "pack_core_official:CUR-159",
+      "type": "duplicate_text",
+      "question": "ما اسم أم النبي محمد ﷺ؟"
+    },
+    {
+      "source": "religious-quiz-500-v2.json",
+      "id": "L03Q21",
+      "duplicateOf": "pack_core_official:CUR-137",
+      "type": "duplicate_text",
+      "question": "ما أقصر سورة في القرآن الكريم؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K-GEO-L01-01",
+      "duplicateOf": "pack_core_official:CUR-001",
+      "type": "duplicate_text",
+      "question": "ما عاصمة مصر؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L01-04",
+      "duplicateOf": "pack_core_official:CUR-163",
+      "type": "duplicate_text",
+      "question": "كم عدد الصلوات المفروضة في اليوم والليلة؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L01-05",
+      "duplicateOf": "pack_core_official:AG1-REL-03",
+      "type": "duplicate_text",
+      "question": "في أي شهر يصوم المسلمون؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K-AR-L01-04",
+      "duplicateOf": "pack_core_official:CUR-166",
+      "type": "duplicate_text",
+      "question": "ما جمع كلمة «كتاب»؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K-GEO-L02-01",
+      "duplicateOf": "pack_core_official:CUR-002",
+      "type": "duplicate_text",
+      "question": "ما عاصمة السعودية؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K-GEO-L02-02",
+      "duplicateOf": "pack_core_official:AG2-GK-06",
+      "type": "duplicate_text",
+      "question": "ما أكبر محيط في العالم؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-GEO-L02-01",
+      "duplicateOf": "pack_core_official:CUR-006",
+      "type": "duplicate_text",
+      "question": "ما عاصمة تونس؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-GEO-L02-02",
+      "duplicateOf": "pack_core_official:CUR-037",
+      "type": "duplicate_text",
+      "question": "ما عاصمة السودان؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L02-04",
+      "duplicateOf": "pack_religious_500:L03Q18",
+      "type": "duplicate_text",
+      "question": "كم عدد ركعات صلاة المغرب؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L02-05",
+      "duplicateOf": "pack_religious_500:L01Q07",
+      "type": "duplicate_text",
+      "question": "من أول الأنبياء؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L02-08",
+      "duplicateOf": "pack_core_official:CUR-159",
+      "type": "duplicate_text",
+      "question": "ما اسم أم النبي محمد ﷺ؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K-GEO-L03-01",
+      "duplicateOf": "pack_core_official:CUR-005",
+      "type": "duplicate_text",
+      "question": "ما عاصمة المغرب؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K-GEO-L03-02",
+      "duplicateOf": "pack_core_official:AG2-GK-02",
+      "type": "duplicate_text",
+      "question": "كم عدد قارات العالم؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-GEO-L03-01",
+      "duplicateOf": "pack_core_official:CUR-007",
+      "type": "duplicate_text",
+      "question": "ما عاصمة الجزائر؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-GEO-L03-02",
+      "duplicateOf": "pack_core_official:CUR-004",
+      "type": "duplicate_text",
+      "question": "ما عاصمة العراق؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L03-01",
+      "duplicateOf": "pack_religious_500:L02Q09",
+      "type": "duplicate_text",
+      "question": "من النبي الذي صنع السفينة بأمر الله؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L03-02",
+      "duplicateOf": "pack_religious_500:L03Q09",
+      "type": "duplicate_text",
+      "question": "من النبي الذي أُلقي في النار فجعلها الله بردًا وسلامًا؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L03-09",
+      "duplicateOf": "pack_religious_500:L04Q10",
+      "type": "duplicate_text",
+      "question": "إلى أي قوم أُرسل هود عليه السلام؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L03-10",
+      "duplicateOf": "pack_religious_500:L04Q11",
+      "type": "duplicate_text",
+      "question": "إلى أي قوم أُرسل صالح عليه السلام؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K-GEO-L04-01",
+      "duplicateOf": "pack_core_official:CUR-003",
+      "type": "duplicate_text",
+      "question": "ما عاصمة الأردن؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-GEO-L04-02",
+      "duplicateOf": "pack_core_official:CUR-038",
+      "type": "duplicate_text",
+      "question": "ما عاصمة سوريا؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-GEO-L04-03",
+      "duplicateOf": "pack_core_official:CUR-008",
+      "type": "duplicate_text",
+      "question": "ما عاصمة لبنان؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K-SCI-L04-03",
+      "duplicateOf": "pack_core_official:CUR-053",
+      "type": "duplicate_text",
+      "question": "ما أقرب كوكب إلى الشمس؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K-GEO-L05-01",
+      "duplicateOf": "pack_core_official:CUR-012",
+      "type": "duplicate_text",
+      "question": "ما عاصمة الإمارات العربية المتحدة؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K-GEO-L05-03",
+      "duplicateOf": "pack_core_official:CUR-014",
+      "type": "duplicate_text",
+      "question": "ما عاصمة فرنسا؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-GEO-L05-01",
+      "duplicateOf": "pack_core_official:CUR-039",
+      "type": "duplicate_text",
+      "question": "ما عاصمة اليمن؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-GEO-L05-02",
+      "duplicateOf": "pack_core_official:CUR-017",
+      "type": "duplicate_text",
+      "question": "ما عاصمة إسبانيا؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-GEO-L05-03",
+      "duplicateOf": "pack_core_official:CUR-015",
+      "type": "duplicate_text",
+      "question": "ما عاصمة إيطاليا؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K-GEO-L06-01",
+      "duplicateOf": "pack_core_official:CUR-009",
+      "type": "duplicate_text",
+      "question": "ما عاصمة الكويت؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K-GEO-L06-03",
+      "duplicateOf": "pack_core_official:CUR-024",
+      "type": "duplicate_text",
+      "question": "ما عاصمة كندا؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L06-01",
+      "duplicateOf": "pack_religious_500:L01Q14",
+      "type": "duplicate_text",
+      "question": "ما الركن الثالث من أركان الإسلام؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L06-07",
+      "duplicateOf": "pack_religious_500:L01Q47",
+      "type": "duplicate_text",
+      "question": "في أي يوم يكون عيد الفطر؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L06-08",
+      "duplicateOf": "pack_religious_500:L01Q48",
+      "type": "duplicate_text",
+      "question": "في أي يوم يكون عيد الأضحى؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K-GEO-L07-02",
+      "duplicateOf": "pack_core_official:CUR-026",
+      "type": "duplicate_text",
+      "question": "ما عاصمة البرازيل؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-GEO-L07-03",
+      "duplicateOf": "pack_core_official:CUR-036",
+      "type": "duplicate_text",
+      "question": "ما عاصمة إثيوبيا؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L07-05",
+      "duplicateOf": "pack_religious_500:L03Q22",
+      "type": "duplicate_text",
+      "question": "إلى أي قوم أُرسل شعيب عليه السلام؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K-GEO-L08-01",
+      "duplicateOf": "pack_core_official:CUR-010",
+      "type": "duplicate_text",
+      "question": "ما عاصمة قطر؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-GEO-L08-02",
+      "duplicateOf": "pack_core_official:CUR-023",
+      "type": "duplicate_text",
+      "question": "ما عاصمة أستراليا؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-GEO-L08-03",
+      "duplicateOf": "pack_core_official:CUR-022",
+      "type": "duplicate_text",
+      "question": "ما عاصمة الهند؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L08-02",
+      "duplicateOf": "pack_religious_500:L04Q18",
+      "type": "duplicate_text",
+      "question": "من المرأة التي أرضعت النبي ﷺ في بني سعد؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L08-05",
+      "duplicateOf": "pack_religious_500:L02Q05",
+      "type": "duplicate_text",
+      "question": "في أي شهر وقعت غزوة بدر الكبرى؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L08-06",
+      "duplicateOf": "pack_religious_500:L02Q26",
+      "type": "duplicate_text",
+      "question": "في أي سنة هجرية وقعت غزوة أحد؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L08-07",
+      "duplicateOf": "pack_religious_500:L04Q07",
+      "type": "duplicate_text",
+      "question": "من الصحابي الذي أشار بحفر الخندق حول المدينة؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L08-08",
+      "duplicateOf": "pack_religious_500:L04Q05",
+      "type": "duplicate_text",
+      "question": "في أي سنة هجرية كان صلح الحديبية؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L08-09",
+      "duplicateOf": "pack_religious_500:L04Q06",
+      "type": "duplicate_text",
+      "question": "في أي سنة هجرية كان فتح مكة؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-SCI-L08-04",
+      "duplicateOf": "pack_core_official:CUR-063",
+      "type": "duplicate_text",
+      "question": "ما الرمز الكيميائي للأكسجين؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K-GEO-L09-01",
+      "duplicateOf": "pack_core_official:CUR-013",
+      "type": "duplicate_text",
+      "question": "ما عاصمة البحرين؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-MATH-L09-12",
+      "duplicateOf": "pack_iq_1000:IQ-L02-01",
+      "type": "duplicate_text",
+      "question": "ما العدد التالي في النمط: 2، 6، 12، 20، 30، ...؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L09-01",
+      "duplicateOf": "pack_core_official:CUR-145",
+      "type": "duplicate_text",
+      "question": "من ثاني الخلفاء الراشدين؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L09-04",
+      "duplicateOf": "pack_religious_500:L04Q14",
+      "type": "duplicate_text",
+      "question": "من الصحابي الملقب بسيف الله؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L09-05",
+      "duplicateOf": "pack_religious_500:L02Q15",
+      "type": "duplicate_text",
+      "question": "من مؤذن النبي ﷺ المشهور؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L09-06",
+      "duplicateOf": "pack_religious_500:L07Q11",
+      "type": "duplicate_text",
+      "question": "من الصحابية الملقبة بذات النطاقين؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L09-08",
+      "duplicateOf": "pack_religious_500:L05Q14",
+      "type": "duplicate_text",
+      "question": "من أول من أسلم من الصبيان؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L09-09",
+      "duplicateOf": "pack_religious_500:L09Q18",
+      "type": "duplicate_text",
+      "question": "من الصحابي الذي نام في فراش النبي ﷺ ليلة الهجرة؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K-MATH-L10-01",
+      "duplicateOf": "pack_iq_1000:IQ-L03-50",
+      "type": "duplicate_text",
+      "question": "ما مجموع الأعداد من 1 إلى 10؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K-MATH-L10-06",
+      "duplicateOf": "pack_iq_1000:IQ-L03-22",
+      "type": "duplicate_text",
+      "question": "إذا كان اليوم الأربعاء، فما اليوم بعد 10 أيام؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L10-01",
+      "duplicateOf": "pack_core_official:AG2-REL-02",
+      "type": "duplicate_text",
+      "question": "كم عدد أركان الإسلام؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L10-02",
+      "duplicateOf": "pack_core_official:CUR-150",
+      "type": "duplicate_text",
+      "question": "كم عدد أركان الإيمان؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L10-03",
+      "duplicateOf": "pack_core_official:CUR-134",
+      "type": "duplicate_text",
+      "question": "كم عدد سور القرآن الكريم؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L10-04",
+      "duplicateOf": "pack_core_official:CUR-136",
+      "type": "duplicate_text",
+      "question": "ما أطول سورة في القرآن الكريم؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L10-05",
+      "duplicateOf": "pack_core_official:CUR-137",
+      "type": "duplicate_text",
+      "question": "ما أقصر سورة في القرآن الكريم؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L10-07",
+      "duplicateOf": "pack_core_official:CUR-138",
+      "type": "duplicate_text",
+      "question": "ما السورة التي لا تبدأ بالبسملة؟"
+    },
+    {
+      "source": "kids-quiz-1000.json",
+      "id": "K2-REL-L10-10",
+      "duplicateOf": "pack_religious_500:L02Q18",
+      "type": "duplicate_text",
+      "question": "كم عدد أبواب الجنة؟"
+    }
+  ]
+}

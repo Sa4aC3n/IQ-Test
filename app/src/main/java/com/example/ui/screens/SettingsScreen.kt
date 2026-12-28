@@ -10,28 +10,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.MilitaryTech
-import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.VolumeUp
-import androidx.compose.material.icons.filled.Vibration
+import com.example.ui.theme.AppIcons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -64,12 +55,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Gavel
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
@@ -78,9 +65,13 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import com.example.BuildConfig
+import com.example.data.questionBank.QuestionPackInfo
 import com.example.ui.components.SubtleGeometricOrnament
 import com.example.ui.theme.AppThemePalette
+import com.example.ui.theme.GoldYellowContainerDark
+import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.LocalThemeGradient
+import com.example.ui.theme.SuccessGreenContainerDark
 import com.example.data.local.UserProfileEntity
 import com.example.domain.model.AgeGroupTier
 import com.example.ui.ScreenDestination
@@ -89,15 +80,21 @@ import com.example.ui.ScreenDestination
 fun SettingsScreen(
     userProfile: UserProfileEntity?,
     currentScreen: ScreenDestination,
+    packSummaries: List<QuestionPackInfo> = emptyList(),
     onNavigateTab: (ScreenDestination) -> Unit,
     onNavigateToEditProfile: () -> Unit,
     onUpdateSettings: (sound: Boolean, vibration: Boolean, darkMode: Boolean, dailyReminder: Boolean) -> Unit,
+    onUpdateThemeMode: (themeMode: String) -> Unit = {},
     onSelectThemePalette: (paletteId: String) -> Unit = {},
     onTestNotification: () -> Unit = {},
     onPlayReminderSound: () -> Unit = {},
+    onExportBackupClick: () -> Unit = {},
+    onImportBackupClick: () -> Unit = {},
+    onImportQuestionPackClick: () -> Unit = {},
     onResetProgress: () -> Unit,
     onClearAllData: () -> Unit
 ) {
+    val isDark = LocalIsDarkTheme.current
     val profile = userProfile ?: UserProfileEntity(
         name = "البطل الذكي",
         birthYear = 2012,
@@ -398,8 +395,7 @@ fun SettingsScreen(
         bottomBar = {
             NavigationBar(
                 containerColor = MaterialTheme.colorScheme.surface,
-                tonalElevation = 6.dp,
-                modifier = Modifier.navigationBarsPadding()
+                tonalElevation = 6.dp
             ) {
                 val itemColors = androidx.compose.material3.NavigationBarItemDefaults.colors(
                     selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -420,7 +416,7 @@ fun SettingsScreen(
                 NavigationBarItem(
                     selected = currentScreen is ScreenDestination.Rewards,
                     onClick = { onNavigateTab(ScreenDestination.Rewards) },
-                    icon = { Icon(Icons.Default.MilitaryTech, contentDescription = "المكافآت") },
+                    icon = { Icon(AppIcons.MilitaryTech, contentDescription = "المكافآت") },
                     label = { Text("المكافآت") },
                     colors = itemColors,
                     modifier = Modifier.testTag("nav_rewards")
@@ -428,7 +424,7 @@ fun SettingsScreen(
                 NavigationBarItem(
                     selected = currentScreen is ScreenDestination.History,
                     onClick = { onNavigateTab(ScreenDestination.History) },
-                    icon = { Icon(Icons.Default.History, contentDescription = "الإحصائيات") },
+                    icon = { Icon(AppIcons.History, contentDescription = "الإحصائيات") },
                     label = { Text("السجل") },
                     colors = itemColors,
                     modifier = Modifier.testTag("nav_history")
@@ -530,7 +526,7 @@ fun SettingsScreen(
                     Column(modifier = Modifier.padding(18.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = Icons.Default.Palette,
+                                imageVector = AppIcons.Palette,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(20.dp)
@@ -650,7 +646,7 @@ fun SettingsScreen(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = Icons.Default.VolumeUp,
+                                imageVector = AppIcons.VolumeUp,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary
                             )
@@ -680,7 +676,7 @@ fun SettingsScreen(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = Icons.Default.Vibration,
+                                imageVector = AppIcons.Vibration,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary
                             )
@@ -710,7 +706,7 @@ fun SettingsScreen(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = Icons.Default.NotificationsActive,
+                                imageVector = AppIcons.NotificationsActive,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary
                             )
@@ -737,34 +733,72 @@ fun SettingsScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                    // Dark Mode Toggle
+                    // 3-Way Theme Mode Selector (Follow System / Light / Dark)
+                    Text(
+                        text = "مظهر التطبيق",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    val activeMode = profile.themeMode.ifBlank { if (profile.isDarkMode) "DARK" else "SYSTEM" }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.DarkMode,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(modifier = Modifier.size(12.dp))
-                            Text(
-                                text = "الوضع الليلي (Dark Mode)",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                        Switch(
-                            checked = profile.isDarkMode,
-                            onCheckedChange = { isChecked ->
-                                onUpdateSettings(profile.isSoundEnabled, profile.isVibrationEnabled, isChecked, profile.isDailyReminderEnabled)
-                            },
-                            modifier = Modifier.testTag("switch_dark_mode")
+                        val modes = listOf(
+                            Triple("SYSTEM", "تلقائي", AppIcons.BrightnessAuto),
+                            Triple("LIGHT", "فاتح", AppIcons.LightMode),
+                            Triple("DARK", "داكن", AppIcons.DarkMode)
                         )
+                        modes.forEach { (modeKey, label, iconVec) ->
+                            val selected = activeMode.equals(modeKey, ignoreCase = true)
+                            val tag = "theme_mode_${modeKey.lowercase()}"
+                            Card(
+                                shape = RoundedCornerShape(14.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer
+                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                ),
+                                border = BorderStroke(
+                                    width = if (selected) 1.5.dp else 1.dp,
+                                    color = if (selected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable {
+                                        onUpdateThemeMode(modeKey)
+                                    }
+                                    .testTag(tag)
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 10.dp, horizontal = 6.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = iconVec,
+                                        contentDescription = label,
+                                        tint = if (selected) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                        ),
+                                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                        else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -801,7 +835,7 @@ fun SettingsScreen(
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.PlayCircle,
+                                imageVector = AppIcons.PlayCircle,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -817,13 +851,73 @@ fun SettingsScreen(
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.NotificationsActive,
+                                imageVector = AppIcons.NotificationsActive,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.size(6.dp))
                             Text("تجربة الإشعار", fontSize = 13.sp)
                         }
+                    }
+                }
+            }
+
+            // Offline Modular Question Bank Packs & Local JSON Import Card
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val totalPackQuestions = packSummaries.sumOf { it.count }
+                    Text(
+                        text = "بنك الأسئلة المحلي (${if (totalPackQuestions > 0) "$totalPackQuestions سؤال" else "مدمج"}) 📚",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "يعمل بالكامل دون إنترنت، ويمكنك استيراد حزم أسئلة JSON إضافية من جهازك مع فحص تلقائي للصحة والتكرار.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (packSummaries.isNotEmpty()) {
+                        packSummaries.forEach { pack ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (pack.isUserImported) "📥 ${pack.titleAr}" else "📦 ${pack.titleAr}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "${pack.count} سؤال",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = onImportQuestionPackClick,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("btn_import_question_pack")
+                    ) {
+                        Icon(AppIcons.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.size(8.dp))
+                        Text("استيراد حزمة أسئلة JSON محلياً")
                     }
                 }
             }
@@ -840,10 +934,38 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "إدارة البيانات والذاكرة",
+                        text = "إدارة البيانات والنسخ الاحتياطي المحلي",
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = onExportBackupClick,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("btn_export_backup")
+                        ) {
+                            Icon(AppIcons.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.size(6.dp))
+                            Text("تصدير نسخة", fontSize = 13.sp)
+                        }
+                        OutlinedButton(
+                            onClick = onImportBackupClick,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("btn_import_backup")
+                        ) {
+                            Icon(AppIcons.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.size(6.dp))
+                            Text("استعادة نسخة", fontSize = 13.sp)
+                        }
+                    }
 
                     OutlinedButton(
                         onClick = { showResetDialog = true },
@@ -943,13 +1065,13 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .size(46.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFFD1E1FF)),
+                                .background(if (isDark) Color(0xFF1E3A5F) else Color(0xFFD1E1FF)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Default.SystemUpdate,
+                                imageVector = AppIcons.SystemUpdate,
                                 contentDescription = null,
-                                tint = Color(0xFF001D36),
+                                tint = if (isDark) Color(0xFFDBEAFE) else Color(0xFF001D36),
                                 modifier = Modifier.size(24.dp)
                             )
                         }
@@ -1084,13 +1206,13 @@ fun SettingsScreen(
                                         modifier = Modifier
                                             .size(42.dp)
                                             .clip(CircleShape)
-                                            .background(Color(0xFFFEF3C7)),
+                                            .background(if (isDark) GoldYellowContainerDark else Color(0xFFFEF3C7)),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Star,
                                             contentDescription = null,
-                                            tint = Color(0xFFD97706),
+                                            tint = if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706),
                                             modifier = Modifier.size(22.dp)
                                         )
                                     }
@@ -1149,7 +1271,7 @@ fun SettingsScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Gavel,
+                                    imageVector = AppIcons.Gavel,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(18.dp)
@@ -1188,13 +1310,13 @@ fun SettingsScreen(
                                 modifier = Modifier
                                     .size(36.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFFD1FAE5)),
+                                    .background(if (isDark) SuccessGreenContainerDark else Color(0xFFD1FAE5)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.PrivacyTip,
+                                    imageVector = AppIcons.PrivacyTip,
                                     contentDescription = null,
-                                    tint = Color(0xFF059669),
+                                    tint = if (isDark) Color(0xFF34D399) else Color(0xFF059669),
                                     modifier = Modifier.size(18.dp)
                                 )
                             }

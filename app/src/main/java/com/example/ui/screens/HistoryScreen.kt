@@ -19,12 +19,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.MilitaryTech
-import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Settings
+import com.example.ui.theme.AppIcons
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -80,14 +77,13 @@ fun HistoryScreen(
         ((profile.correctAnswersCount.toDouble() / profile.totalQuestionsAnswered) * 100).toInt()
     } else 0
 
-    val dateFormat = remember { SimpleDateFormat("dd MMM yyyy - hh:mm a", Locale("ar")) }
+    val dateFormat = remember { SimpleDateFormat("dd MMM yyyy - hh:mm a", Locale.forLanguageTag("ar")) }
 
     Scaffold(
         bottomBar = {
             NavigationBar(
                 containerColor = MaterialTheme.colorScheme.surface,
-                tonalElevation = 6.dp,
-                modifier = Modifier.navigationBarsPadding()
+                tonalElevation = 6.dp
             ) {
                 val itemColors = androidx.compose.material3.NavigationBarItemDefaults.colors(
                     selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -108,7 +104,7 @@ fun HistoryScreen(
                 NavigationBarItem(
                     selected = currentScreen is ScreenDestination.Rewards,
                     onClick = { onNavigateTab(ScreenDestination.Rewards) },
-                    icon = { Icon(Icons.Default.MilitaryTech, contentDescription = "المكافآت") },
+                    icon = { Icon(AppIcons.MilitaryTech, contentDescription = "المكافآت") },
                     label = { Text("المكافآت") },
                     colors = itemColors,
                     modifier = Modifier.testTag("nav_rewards")
@@ -116,7 +112,7 @@ fun HistoryScreen(
                 NavigationBarItem(
                     selected = currentScreen is ScreenDestination.History,
                     onClick = { onNavigateTab(ScreenDestination.History) },
-                    icon = { Icon(Icons.Default.History, contentDescription = "الإحصائيات") },
+                    icon = { Icon(AppIcons.History, contentDescription = "الإحصائيات") },
                     label = { Text("السجل") },
                     colors = itemColors,
                     modifier = Modifier.testTag("nav_history")
@@ -195,8 +191,8 @@ fun HistoryScreen(
                                 icon = "📝",
                                 title = "الأسئلة المجابة",
                                 value = "${profile.totalQuestionsAnswered}",
-                                backgroundColor = Color(0xFFD1E1FF),
-                                contentColor = Color(0xFF001D36),
+                                backgroundColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -211,8 +207,8 @@ fun HistoryScreen(
                                 icon = "🔥",
                                 title = "أفضل سلسلة",
                                 value = "${profile.bestStreakDays} أيام",
-                                backgroundColor = Color(0xFFFEF3C7),
-                                contentColor = Color(0xFF78350F),
+                                backgroundColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f),
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                                 modifier = Modifier.weight(1f)
                             )
                             StatBadge(
@@ -366,13 +362,13 @@ fun HistoryScreen(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(Color(0xFFFEF3C7))
+                                        .background(MaterialTheme.colorScheme.primaryContainer)
                                         .padding(horizontal = 10.dp, vertical = 6.dp)
                                 ) {
                                     Text(
                                         text = "+${item.score} ⭐",
                                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = Color(0xFF78350F)
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
                                 }
                             }
@@ -425,7 +421,7 @@ fun HistoryScreen(
                                     modifier = Modifier
                                         .size(46.dp)
                                         .clip(CircleShape)
-                                        .background(Color(0xFFFEF3C7)),
+                                        .background(MaterialTheme.colorScheme.tertiaryContainer),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(text = "🌟", fontSize = 22.sp)

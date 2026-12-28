@@ -1,6 +1,11 @@
 package com.example.ui.screens
 
+import android.content.Intent
+import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,40 +23,48 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Replay
-import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.BorderStroke
 import com.example.domain.model.QuizEvaluation
 import com.example.ui.QuizSessionState
 import com.example.ui.components.StatBadge
 import com.example.ui.components.SubtleGeometricOrnament
+import com.example.ui.theme.AppIcons
+import com.example.ui.theme.ErrorRed
+import com.example.ui.theme.ErrorRedContainer
+import com.example.ui.theme.ErrorRedContainerDark
 import com.example.ui.theme.GoldYellow
+import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.LocalThemeGradient
 import com.example.ui.theme.SuccessGreen
+import com.example.ui.theme.SuccessGreenContainer
+import com.example.ui.theme.SuccessGreenContainerDark
 
 @Composable
 fun ResultScreen(
@@ -60,13 +73,32 @@ fun ResultScreen(
     onPlayAgain: () -> Unit,
     onGoHome: () -> Unit
 ) {
+    val context = LocalContext.current
+    val isDark = LocalIsDarkTheme.current
     val totalQuestions = quizState.questions.size
     val correctCount = quizState.results.count { it.isCorrect }
+    val wrongCount = (totalQuestions - correctCount).coerceAtLeast(0)
     val totalPoints = quizState.totalScoreAccumulated
     val totalSpeedBonus = quizState.results.sumOf { it.speedBonus }
     val totalTimeSeconds = quizState.results.sumOf { it.timeSpentSeconds }
 
     val evaluation = quizState.evaluation ?: QuizEvaluation.calculate(correctCount, totalQuestions)
+    var showReviewList by remember { mutableStateOf(false) }
+
+    val categoryBreakdown = remember(quizState.results) {
+        quizState.results
+            .groupBy { it.question.category }
+            .map { (cat, list) ->
+                val ok = list.count { it.isCorrect }
+                Triple(cat, ok, list.size)
+            }
+            .sortedByDescending { it.third }
+    }
+
+    val successBg = if (isDark) SuccessGreenContainerDark else SuccessGreenContainer
+    val successText = if (isDark) Color(0xFFA7F3D0) else Color(0xFF065F46)
+    val errorBg = if (isDark) ErrorRedContainerDark else ErrorRedContainer
+    val errorText = if (isDark) Color(0xFFFECACA) else Color(0xFF991B1B)
 
     Column(
         modifier = Modifier
@@ -156,7 +188,25 @@ fun ResultScreen(
                     Text(
                         text = "منها $totalSpeedBonus نقطة مكافأة سرعة بديهة ⚡",
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = Color(0xFFD97706)
+                        color = if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
+                    )
+                }
+
+                if (quizState.dailyBonusPoints > 0) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "🎁 +${quizState.dailyBonusPoints} نقطة مكافأة إكمال التحدي اليومي",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = SuccessGreen
+                    )
+                }
+
+                if (quizState.achievementBonusPoints > 0) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "🏅 +${quizState.achievementBonusPoints} نقطة مكافأة أوسمة جديدة",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.secondary
                     )
                 }
 
@@ -177,8 +227,8 @@ fun ResultScreen(
                     )
                     StatBadge(
                         icon = "✅",
-                        title = "الإجابات",
-                        value = "$correctCount / $totalQuestions",
+                        title = "صحيح / خطأ",
+                        value = "$correctCount / $wrongCount",
                         backgroundColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f),
                         contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                         modifier = Modifier.weight(1f)
@@ -226,6 +276,148 @@ fun ResultScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Per-Category Performance Analysis
+        if (categoryBreakdown.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(16.dp))
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "📊 تحليل الأداء حسب التصنيف",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    categoryBreakdown.forEach { (cat, ok, total) ->
+                        val frac = if (total > 0) ok.toFloat() / total.toFloat() else 0f
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "${cat.iconEmoji} ${cat.titleAr}",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "$ok / $total (${(frac * 100).toInt()}٪)",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            LinearProgressIndicator(
+                                progress = { frac },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(6.dp)
+                                    .clip(RoundedCornerShape(4.dp)),
+                                color = if (frac >= 0.7f) SuccessGreen else MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Expandable Full Q&A Review Card
+        if (quizState.results.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(16.dp))
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { showReviewList = !showReviewList }
+                            .padding(vertical = 4.dp)
+                            .testTag("toggle_review_questions"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "📝 مراجعة الأسئلة والإجابات (${quizState.results.size})",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Icon(
+                            imageVector = if (showReviewList) AppIcons.ExpandLess else AppIcons.ExpandMore,
+                            contentDescription = if (showReviewList) "إخفاء المراجعة" else "عرض المراجعة",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+
+                    AnimatedVisibility(visible = showReviewList) {
+                        Column(
+                            modifier = Modifier.padding(top = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            quizState.results.forEachIndexed { idx, res ->
+                                val q = res.question
+                                val selectedLabel = if (res.selectedIndex in q.options.indices) {
+                                    q.options[res.selectedIndex]
+                                } else {
+                                    "انتهى الوقت دون إجابة"
+                                }
+                                val correctLabel = q.options.getOrElse(q.correctIndex) { "" }
+
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(if (res.isCorrect) successBg.copy(alpha = 0.55f) else errorBg.copy(alpha = 0.55f))
+                                        .padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = "${idx + 1}. ${q.questionText}",
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = if (res.isCorrect) "✅ إجابتك: $selectedLabel"
+                                        else "❌ إجابتك: $selectedLabel",
+                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = if (res.isCorrect) successText else errorText
+                                    )
+                                    if (!res.isCorrect) {
+                                        Text(
+                                            text = "✔️ الإجابة الصحيحة: $correctLabel",
+                                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                            color = successText
+                                        )
+                                    }
+                                    if (q.explanation.isNotBlank()) {
+                                        HorizontalDivider(
+                                            modifier = Modifier.padding(vertical = 4.dp),
+                                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
+                                        )
+                                        Text(
+                                            text = "💡 ${q.explanation}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -295,7 +487,7 @@ fun ResultScreen(
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.Default.EmojiEvents,
+                            imageVector = AppIcons.EmojiEvents,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.secondary
                         )
@@ -320,11 +512,12 @@ fun ResultScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
         // Action Buttons
         val replayLabel = when {
             quizState.isBlitzMode -> "ومضة فائقة جديدة ⚡"
+            quizState.isPracticeMode -> "جلسة تدريب جديدة 🧘"
             quizState.isMistakesReview && remainingMistakesCount > 0 -> "مراجعة الأخطاء المتبقية 🎯"
             quizState.isDailyChallenge -> "تدريب شامل إضافي ✨"
             else -> "إعادة التحدي 🔄"
@@ -333,31 +526,83 @@ fun ResultScreen(
         Button(
             onClick = onPlayAgain,
             shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            ),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(54.dp)
                 .testTag("play_again_button")
         ) {
-            Icon(Icons.Default.Replay, contentDescription = null, tint = Color.White)
+            Icon(AppIcons.Replay, contentDescription = null)
             Spacer(modifier = Modifier.size(8.dp))
-            Text(replayLabel, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(replayLabel, fontWeight = FontWeight.Bold)
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
-        OutlinedButton(
-            onClick = onGoHome,
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp)
-                .testTag("go_home_button")
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Icon(Icons.Default.Home, contentDescription = null)
-            Spacer(modifier = Modifier.size(8.dp))
-            Text("العودة إلى القائمة الرئيسية 🏠", fontWeight = FontWeight.Bold)
+            OutlinedButton(
+                onClick = {
+                    val shareText = buildString {
+                        append("🧠 حققت نتيجة ${evaluation.percentage}% ($correctCount/$totalQuestions) في تطبيق «اختبر ذكاءك»!\n")
+                        append("⭐ النقاط المكتسبة: +$totalPoints نقطة\n")
+                        append("🏆 التقييم: ${evaluation.ratingTitle} ${evaluation.ratingEmoji}\n")
+                        append("📚 القسم: ${quizState.category.titleAr}")
+                    }
+                    try {
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, "نتيجتي في اختبر ذكاءك 🧠")
+                            putExtra(Intent.EXTRA_TEXT, shareText)
+                        }
+                        val chooser = Intent.createChooser(intent, "مشاركة النتيجة").apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        context.startActivity(chooser)
+                    } catch (_: Exception) {
+                        Toast.makeText(context, "لا يوجد تطبيق متاح للمشاركة على هذا الجهاز.", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(52.dp)
+                    .testTag("share_result_button")
+            ) {
+                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.size(6.dp))
+                Text("مشاركة النتيجة", fontWeight = FontWeight.Bold)
+            }
+
+            OutlinedButton(
+                onClick = onGoHome,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(52.dp)
+                    .testTag("go_home_button")
+            ) {
+                Icon(Icons.Default.Home, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.size(6.dp))
+                Text("الرئيسية", fontWeight = FontWeight.Bold)
+            }
         }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // Honest Non-Clinical Disclaimer
+        Text(
+            text = "ملاحظة: هذه النتائج مؤشرات تدريبية وتعليمية لقياس سرعة البديهة والتطور داخل التطبيق، وليست تشخيصاً علمياً أو طبياً لمعدل الذكاء (IQ).",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 8.dp)
+        )
 
         Spacer(modifier = Modifier.height(16.dp))
     }
