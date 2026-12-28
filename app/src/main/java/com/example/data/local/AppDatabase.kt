@@ -35,6 +35,9 @@ interface UserProfileDao {
         dailyReminder: Boolean
     )
 
+    @Query("UPDATE user_profile SET soundVolume = :volume WHERE id = 1")
+    suspend fun updateSoundVolumeColumn(volume: Float)
+
     @Query("UPDATE user_profile SET themeMode = :themeMode, isDarkMode = :isDarkMode WHERE id = 1")
     suspend fun updateThemeModeColumn(themeMode: String, isDarkMode: Boolean)
 
@@ -171,6 +174,45 @@ interface SavedSessionDao {
     suspend fun clearSession()
 }
 
+@Dao
+interface DailyMissionDao {
+    @Query("SELECT * FROM daily_missions WHERE dateKey = :dateKey ORDER BY missionKey ASC")
+    fun observeMissionsForDate(dateKey: String): Flow<List<DailyMissionEntity>>
+
+    @Query("SELECT * FROM daily_missions WHERE dateKey = :dateKey ORDER BY missionKey ASC")
+    suspend fun getMissionsForDateDirect(dateKey: String): List<DailyMissionEntity>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMissions(missions: List<DailyMissionEntity>)
+
+    @Update
+    suspend fun updateMission(mission: DailyMissionEntity)
+
+    @Query("UPDATE daily_missions SET isClaimed = 1 WHERE missionKey = :missionKey AND isCompleted = 1 AND isClaimed = 0")
+    suspend fun claimMission(missionKey: String): Int
+
+    @Query("DELETE FROM daily_missions WHERE dateKey < :cutoffDate")
+    suspend fun deleteOldMissions(cutoffDate: String)
+
+    @Query("DELETE FROM daily_missions")
+    suspend fun clearMissions()
+}
+
+@Dao
+interface HallOfFameDao {
+    @Query("SELECT * FROM hall_of_fame ORDER BY score DESC, accuracyPercent DESC, timestamp DESC LIMIT 100")
+    fun observeEntries(): Flow<List<HallOfFameEntity>>
+
+    @Query("SELECT * FROM hall_of_fame ORDER BY score DESC, accuracyPercent DESC, timestamp DESC LIMIT 100")
+    suspend fun getEntriesDirect(): List<HallOfFameEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertEntry(entry: HallOfFameEntity)
+
+    @Query("DELETE FROM hall_of_fame")
+    suspend fun clearEntries()
+}
+
 @Database(
     entities = [
         UserProfileEntity::class,
@@ -180,9 +222,11 @@ interface SavedSessionDao {
         MistakeEntity::class,
         AnsweredQuestionEntity::class,
         FavoriteQuestionEntity::class,
-        SavedQuizSessionEntity::class
+        SavedQuizSessionEntity::class,
+        DailyMissionEntity::class,
+        HallOfFameEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -194,6 +238,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun answeredQuestionDao(): AnsweredQuestionDao
     abstract fun favoriteQuestionDao(): FavoriteQuestionDao
     abstract fun savedSessionDao(): SavedSessionDao
+    abstract fun dailyMissionDao(): DailyMissionDao
+    abstract fun hallOfFameDao(): HallOfFameDao
 
     companion object {
         val MIGRATION_5_6 = object : Migration(5, 6) {
@@ -227,6 +273,58 @@ abstract class AppDatabase : RoomDatabase() {
                         `sessionJson` TEXT NOT NULL,
                         `savedAt` INTEGER NOT NULL,
                         PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN xp INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE user_profile SET xp = totalPoints WHERE xp = 0 AND totalPoints > 0")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN soundVolume REAL NOT NULL DEFAULT 0.85")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN isAmbientMusicEnabled INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN currentAnswerStreak INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN bestAnswerStreak INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN bossesDefeated INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN lastSecondSaves INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN dailyChallengesCompleted INTEGER NOT NULL DEFAULT 0")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `daily_missions` (
+                        `missionKey` TEXT NOT NULL,
+                        `dateKey` TEXT NOT NULL,
+                        `missionType` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `description` TEXT NOT NULL,
+                        `iconEmoji` TEXT NOT NULL,
+                        `targetCount` INTEGER NOT NULL,
+                        `currentProgress` INTEGER NOT NULL,
+                        `xpReward` INTEGER NOT NULL,
+                        `isCompleted` INTEGER NOT NULL,
+                        `isClaimed` INTEGER NOT NULL,
+                        PRIMARY KEY(`missionKey`)
+                    )
+                    """.trimIndent()
+                )
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `hall_of_fame` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `playerName` TEXT NOT NULL,
+                        `modeLabel` TEXT NOT NULL,
+                        `score` INTEGER NOT NULL,
+                        `xpEarned` INTEGER NOT NULL,
+                        `accuracyPercent` INTEGER NOT NULL,
+                        `avgResponseSec` REAL NOT NULL,
+                        `levelReached` INTEGER NOT NULL,
+                        `leagueId` TEXT NOT NULL,
+                        `challengeCode` TEXT NOT NULL,
+                        `isFriendRecord` INTEGER NOT NULL,
+                        `timestamp` INTEGER NOT NULL
                     )
                     """.trimIndent()
                 )

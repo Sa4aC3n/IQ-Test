@@ -13,6 +13,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
@@ -26,7 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.repository.AppRepository
 import com.example.domain.model.QuizCategory
 import com.example.ui.MainViewModel
@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 class MainActivity : ComponentActivity() {
 
+    private val mainViewModel: MainViewModel by viewModels()
     private val dailyNotificationTrigger = MutableStateFlow(0)
 
     override fun onNewIntent(intent: Intent) {
@@ -52,6 +53,14 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         if (intent.getBooleanExtra(DailyNotificationHelper.EXTRA_OPEN_DAILY_CHALLENGE, false)) {
             dailyNotificationTrigger.value = dailyNotificationTrigger.value + 1
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Automatically pause active timed quiz on backgrounding so the user never loses unfair seconds
+        if (mainViewModel.currentScreen.value is ScreenDestination.Quiz) {
+            mainViewModel.pauseQuiz()
         }
     }
 
@@ -65,7 +74,6 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            val mainViewModel: MainViewModel = viewModel()
             val userProfile by mainViewModel.userProfile.collectAsState()
             val quizHistory by mainViewModel.quizHistory.collectAsState()
             val challengeHistory by mainViewModel.challengeHistory.collectAsState()
@@ -76,14 +84,15 @@ class MainActivity : ComponentActivity() {
             val mistakes by mainViewModel.mistakes.collectAsState()
             val favoriteQuestionIds by mainViewModel.favoriteQuestionIds.collectAsState()
             val hasSavedSession by mainViewModel.hasSavedSession.collectAsState()
+            val todayMissions by mainViewModel.todayMissions.collectAsState()
+            val hallOfFame by mainViewModel.hallOfFame.collectAsState()
             val categoryCounts by mainViewModel.categoryQuestionCounts.collectAsState()
             val packSummaries by mainViewModel.packSummaries.collectAsState()
             val notificationTriggerCount by dailyNotificationTrigger.collectAsState()
 
-            // Request Notification Permission on Android 13+ (Tiramisu)
             val notificationPermissionLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.RequestPermission()
-            ) { /* permission result handled */ }
+            ) { }
 
             LaunchedEffect(Unit) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -163,7 +172,6 @@ class MainActivity : ComponentActivity() {
 
             var lastHandledTrigger by rememberSaveable { mutableIntStateOf(0) }
 
-            // Handle direct navigation to daily challenge when opened from notification (launch or onNewIntent)
             LaunchedEffect(notificationTriggerCount, userProfile, isDailyCompletedToday) {
                 val profile = userProfile
                 if (notificationTriggerCount > lastHandledTrigger && profile != null) {
@@ -178,7 +186,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // Logical back-stack navigation for secondary tabs and result/profile screens
             val shouldInterceptBack = currentScreen is ScreenDestination.ProfileEdit ||
                 currentScreen is ScreenDestination.Settings ||
                 currentScreen is ScreenDestination.Rewards ||
@@ -197,7 +204,6 @@ class MainActivity : ComponentActivity() {
             }
             val currentPaletteId = userProfile?.themePaletteId ?: "cognitive_navy"
 
-            // Keep Edge-to-Edge status & navigation bar icon contrast synced with active theme
             LaunchedEffect(isDarkTheme) {
                 val barStyle = if (isDarkTheme) {
                     SystemBarStyle.dark(AndroidColor.TRANSPARENT)
@@ -208,7 +214,6 @@ class MainActivity : ComponentActivity() {
             }
 
             EkhtabirZakaakTheme(paletteId = currentPaletteId, darkTheme = isDarkTheme) {
-                // Ensure RTL Layout for Arabic UI
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     Surface(modifier = Modifier.fillMaxSize()) {
                         when (currentScreen) {
@@ -251,6 +256,8 @@ class MainActivity : ComponentActivity() {
                                     favoritesCount = favoriteQuestionIds.size,
                                     hasSavedSession = hasSavedSession,
                                     lastQuiz = quizHistory.firstOrNull(),
+                                    historyList = quizHistory,
+                                    todayMissions = todayMissions,
                                     categoryCounts = categoryCounts,
                                     currentScreen = currentScreen,
                                     onStartQuiz = { category, isDaily ->
@@ -259,20 +266,24 @@ class MainActivity : ComponentActivity() {
                                     onStartPracticeQuiz = {
                                         mainViewModel.startQuiz(QuizCategory.COMPREHENSIVE, isDailyChallenge = false, isPracticeMode = true)
                                     },
-                                    onStartBlitzQuiz = {
-                                        mainViewModel.startBlitzQuiz()
-                                    },
-                                    onStartMistakesReview = {
-                                        mainViewModel.startMistakesReviewQuiz()
-                                    },
-                                    onStartFavoritesQuiz = {
-                                        mainViewModel.startFavoritesQuiz()
-                                    },
-                                    onResumeSavedQuiz = {
-                                        mainViewModel.resumeSavedQuiz()
-                                    },
-                                    onDiscardSavedSession = {
-                                        mainViewModel.discardSavedSession()
+                                    onStartBlitzQuiz = { mainViewModel.startBlitzQuiz() },
+                                    onStartBossBattle = { mainViewModel.startBossBattleQuiz() },
+                                    onStartTimeWarp = { mainViewModel.startTimeWarpQuiz() },
+                                    onStartFriendChallenge = { code -> mainViewModel.startFriendSeedChallenge(code) },
+                                    onStartMistakesReview = { mainViewModel.startMistakesReviewQuiz() },
+                                    onStartFavoritesQuiz = { mainViewModel.startFavoritesQuiz() },
+                                    onResumeSavedQuiz = { mainViewModel.resumeSavedQuiz() },
+                                    onDiscardSavedSession = { mainViewModel.discardSavedSession() },
+                                    onClaimMission = { missionKey ->
+                                        mainViewModel.claimDailyMission(missionKey) { rewarded ->
+                                            if (rewarded > 0) {
+                                                Toast.makeText(
+                                                    this@MainActivity,
+                                                    "تم استلام +$rewarded XP بنجاح! 🎁",
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            }
+                                        }
                                     },
                                     onNavigateTab = { dest -> mainViewModel.navigateTo(dest) }
                                 )
@@ -287,17 +298,24 @@ class MainActivity : ComponentActivity() {
                                     onExitQuiz = { mainViewModel.navigateTo(ScreenDestination.Home) },
                                     onSkipMemorization = { mainViewModel.completeMemorizationAndStartRecall() },
                                     onToggleFavorite = { q -> mainViewModel.toggleFavorite(q) },
-                                    onUseHint = { mainViewModel.useFiftyFiftyHint() }
+                                    onUseHint = { mainViewModel.useFiftyFiftyHint() },
+                                    onPauseQuiz = { mainViewModel.pauseQuiz() },
+                                    onResumeQuiz = { mainViewModel.resumeQuiz() },
+                                    onDismissBossIntro = { mainViewModel.dismissBossIntro() }
                                 )
                             }
 
                             is ScreenDestination.Result -> {
                                 ResultScreen(
                                     quizState = quizState,
+                                    userProfile = userProfile,
                                     remainingMistakesCount = mistakes.size,
                                     onPlayAgain = {
                                         when {
                                             quizState.isBlitzMode -> mainViewModel.startBlitzQuiz()
+                                            quizState.isBossBattle -> mainViewModel.startBossBattleQuiz()
+                                            quizState.isTimeWarpMode -> mainViewModel.startTimeWarpQuiz()
+                                            quizState.challengeCode.isNotBlank() -> mainViewModel.startFriendSeedChallenge(null)
                                             quizState.isPracticeMode -> mainViewModel.startQuiz(
                                                 category = quizState.category,
                                                 isDailyChallenge = false,
@@ -315,6 +333,10 @@ class MainActivity : ComponentActivity() {
                                             )
                                         }
                                     },
+                                    onReviewMistakes = { mainViewModel.startMistakesReviewQuiz() },
+                                    onRecordFriendScore = { name, code, score, acc ->
+                                        mainViewModel.recordFriendChallengeResult(name, code, score, acc)
+                                    },
                                     onGoHome = { mainViewModel.navigateTo(ScreenDestination.Home) }
                                 )
                             }
@@ -323,6 +345,7 @@ class MainActivity : ComponentActivity() {
                                 RewardsScreen(
                                     userProfile = userProfile,
                                     achievements = achievements,
+                                    hallOfFame = hallOfFame,
                                     currentScreen = currentScreen,
                                     onNavigateTab = { dest -> mainViewModel.navigateTo(dest) }
                                 )
@@ -347,6 +370,9 @@ class MainActivity : ComponentActivity() {
                                     onNavigateToEditProfile = { mainViewModel.navigateTo(ScreenDestination.ProfileEdit) },
                                     onUpdateSettings = { sound, vib, dark, dailyReminder ->
                                         mainViewModel.updateSettings(sound, vib, dark, dailyReminder)
+                                    },
+                                    onUpdateSoundVolume = { vol ->
+                                        mainViewModel.updateSoundVolume(vol)
                                     },
                                     onUpdateThemeMode = { mode ->
                                         mainViewModel.updateThemeMode(mode)

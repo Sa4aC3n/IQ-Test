@@ -24,6 +24,10 @@
     public static **[] values();
     public static ** valueOf(java.lang.String);
 }
+-keepclassmembers enum com.example.domain.model.QuizGameMode {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
 
 # Remove any accidental debug Log calls in release builds
 -assumenosideeffects class android.util.Log {

@@ -49,6 +49,7 @@ import com.example.data.local.ChallengeHistoryEntity
 import com.example.data.local.QuizHistoryEntity
 import com.example.data.local.UserProfileEntity
 import com.example.ui.ScreenDestination
+import com.example.ui.components.PersonalProgressTimelineChart
 import com.example.ui.components.StatBadge
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -219,6 +220,34 @@ fun HistoryScreen(
                                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1f)
                             )
+                        }
+                    }
+                }
+            }
+
+            // Personal Progress Timeline Chart (shown when >= 2 sessions exist)
+            if (historyList.size >= 2) {
+                item {
+                    Card(
+                        shape = RoundedCornerShape(22.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(18.dp)) {
+                            Text(
+                                text = "📈 الخط الزمني لتطور الدقة والأداء",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "تطور نسبة الإجابات الصحيحة عبر آخر ${historyList.size.coerceAtMost(12)} اختبارات",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            PersonalProgressTimelineChart(historyList = historyList)
                         }
                     }
                 }

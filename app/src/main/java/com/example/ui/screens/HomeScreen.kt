@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -35,10 +36,15 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,22 +52,30 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.local.DailyMissionEntity
 import com.example.data.local.QuizHistoryEntity
 import com.example.data.local.UserProfileEntity
 import com.example.data.repository.AppRepository
+import com.example.domain.engine.ProgressionEngine
 import com.example.domain.model.AgeGroupTier
 import com.example.domain.model.QuizCategory
 import com.example.ui.ScreenDestination
+import com.example.ui.components.CategoryGameCard
 import com.example.ui.components.CognitiveRadarMatrix
+import com.example.ui.components.GameModeCard
 import com.example.ui.components.StatBadge
 import com.example.ui.components.SubtleGeometricOrnament
 import com.example.ui.theme.AppIcons
+import com.example.ui.theme.CyberCyan
+import com.example.ui.theme.ElectricBlue
 import com.example.ui.theme.GoldYellow
 import com.example.ui.theme.GoldYellowContainerDark
 import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.LocalThemeGradient
+import com.example.ui.theme.NeonPurple
 import com.example.ui.theme.SuccessGreen
 
 @Composable
@@ -72,18 +86,25 @@ fun HomeScreen(
     favoritesCount: Int = 0,
     hasSavedSession: Boolean = false,
     lastQuiz: QuizHistoryEntity? = null,
+    historyList: List<QuizHistoryEntity> = emptyList(),
+    todayMissions: List<DailyMissionEntity> = emptyList(),
     categoryCounts: Map<QuizCategory, Int> = emptyMap(),
     currentScreen: ScreenDestination,
     onStartQuiz: (category: QuizCategory, isDaily: Boolean) -> Unit,
     onStartPracticeQuiz: () -> Unit = {},
     onStartBlitzQuiz: () -> Unit = {},
+    onStartBossBattle: () -> Unit = {},
+    onStartTimeWarp: () -> Unit = {},
+    onStartFriendChallenge: (code: String?) -> Unit = {},
     onStartMistakesReview: () -> Unit = {},
     onStartFavoritesQuiz: () -> Unit = {},
     onResumeSavedQuiz: () -> Unit = {},
     onDiscardSavedSession: () -> Unit = {},
+    onClaimMission: (missionKey: String) -> Unit = {},
     onNavigateTab: (ScreenDestination) -> Unit
 ) {
     val isDark = LocalIsDarkTheme.current
+    val gradientColors = LocalThemeGradient.current
     val profile = userProfile ?: UserProfileEntity(
         name = "البطل الذكي",
         birthYear = 2012,
@@ -93,19 +114,71 @@ fun HomeScreen(
         ageGroup = 3
     )
 
-    val ageTier = remember(profile.calculatedAge) {
-        AgeGroupTier.fromAge(profile.calculatedAge)
-    }
-
+    val ageTier = remember(profile.calculatedAge) { AgeGroupTier.fromAge(profile.calculatedAge) }
     val todayStr = remember { AppRepository.getTodayDateString() }
     val isDailyCompletedToday = isDailyChallengeCompleted || (profile.lastDailyChallengeDate == todayStr)
 
-    val (_, maxPts, levelFraction) = remember(profile.totalPoints) {
-        AppRepository.getLevelProgress(profile.totalPoints)
+    val levelStatus = remember(profile.xp, profile.correctAnswersCount, profile.totalQuestionsAnswered, profile.quizzesCompleted) {
+        ProgressionEngine.computeLevelStatus(
+            xp = maxOf(profile.xp, profile.totalPoints),
+            totalCorrect = profile.correctAnswersCount,
+            totalAnswered = profile.totalQuestionsAnswered,
+            quizzesCompleted = profile.quizzesCompleted
+        )
+    }
+    val league = remember(profile.xp, profile.totalPoints, profile.correctAnswersCount, profile.totalQuestionsAnswered) {
+        ProgressionEngine.computeLeague(
+            xp = maxOf(profile.xp, profile.totalPoints),
+            totalCorrect = profile.correctAnswersCount,
+            totalAnswered = profile.totalQuestionsAnswered
+        )
     }
 
-    val (levelTitle, _) = remember(profile.userLevel) {
-        AppRepository.getUserLevelTitle(profile.userLevel)
+    val bestScoreByCategory = remember(historyList) {
+        historyList.groupBy { it.categoryName }.mapValues { (_, list) -> list.maxOf { it.score } }
+    }
+
+    var showFriendDialog by remember { mutableStateOf(false) }
+    var friendCodeInput by remember { mutableStateOf("") }
+
+    if (showFriendDialog) {
+        AlertDialog(
+            onDismissRequest = { showFriendDialog = false },
+            title = { Text("🤝 تحدي صديق بنفس الأسئلة", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "أنشئ كود تحدٍ جديد وشاركه مع صديقك ليلعب نفس الـ 10 أسئلة بالضبط دون إنترنت، أو أدخل كود صديقك هنا:",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    OutlinedTextField(
+                        value = friendCodeInput,
+                        onValueChange = { friendCodeInput = it.uppercase().take(9) },
+                        label = { Text("كود التحدي (اختياري، مثال: IQ-7K4M2P)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val cleaned = friendCodeInput.trim().ifBlank { null }
+                        showFriendDialog = false
+                        friendCodeInput = ""
+                        onStartFriendChallenge(cleaned)
+                    },
+                    modifier = Modifier.testTag("start_friend_seed_confirm")
+                ) {
+                    Text(if (friendCodeInput.isBlank()) "إنشاء كود وبدء اللعب 🚀" else "بدء تحدي الكود ⚔️")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showFriendDialog = false }) {
+                    Text("إلغاء")
+                }
+            }
+        )
     }
 
     val categories = remember {
@@ -122,14 +195,6 @@ fun HomeScreen(
         )
     }
 
-    val warmBannerBg = if (isDark) GoldYellowContainerDark else Color(0xFFFEF3C7)
-    val warmBannerTitle = if (isDark) Color(0xFFFDE68A) else Color(0xFF92400E)
-    val warmBannerBody = if (isDark) Color(0xFFFCD34D) else Color(0xFFB45309)
-    val dailyCardBg = when {
-        isDailyCompletedToday -> MaterialTheme.colorScheme.surface
-        isDark -> GoldYellowContainerDark.copy(alpha = 0.65f)
-        else -> Color(0xFFFFFBEB)
-    }
     val statBlueBg = if (isDark) Color(0xFF1E3A5F) else Color(0xFFD1E1FF)
     val statBlueFg = if (isDark) Color(0xFFDBEAFE) else Color(0xFF001D36)
     val statGoldBg = if (isDark) GoldYellowContainerDark else Color(0xFFFEF3C7)
@@ -160,15 +225,15 @@ fun HomeScreen(
                 NavigationBarItem(
                     selected = currentScreen is ScreenDestination.Rewards,
                     onClick = { onNavigateTab(ScreenDestination.Rewards) },
-                    icon = { Icon(AppIcons.MilitaryTech, contentDescription = "المكافآت") },
-                    label = { Text("المكافآت") },
+                    icon = { Icon(AppIcons.MilitaryTech, contentDescription = "الساحة") },
+                    label = { Text("الساحة") },
                     colors = itemColors,
                     modifier = Modifier.testTag("nav_rewards")
                 )
                 NavigationBarItem(
                     selected = currentScreen is ScreenDestination.History,
                     onClick = { onNavigateTab(ScreenDestination.History) },
-                    icon = { Icon(AppIcons.History, contentDescription = "الإحصائيات") },
+                    icon = { Icon(AppIcons.History, contentDescription = "السجل") },
                     label = { Text("السجل") },
                     colors = itemColors,
                     modifier = Modifier.testTag("nav_history")
@@ -190,7 +255,7 @@ fun HomeScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = innerPadding.calculateTopPadding() + 8.dp,
-                bottom = innerPadding.calculateBottomPadding() + 16.dp
+                bottom = innerPadding.calculateBottomPadding() + 18.dp
             ),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -198,62 +263,61 @@ fun HomeScreen(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
         ) {
-            // Header Profile Card
+            // 1. Futuristic Hero Player HUD + Prominent Play Now CTA
             item(span = { GridItemSpan(2) }) {
                 Card(
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface
+                    shape = RoundedCornerShape(26.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(
+                        1.3.dp,
+                        Brush.linearGradient(listOf(gradientColors.first().copy(alpha = 0.5f), gradientColors.last().copy(alpha = 0.25f)))
                     ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 5.dp else 3.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Box(modifier = Modifier.fillMaxWidth()) {
                         SubtleGeometricOrnament(
                             modifier = Modifier.matchParentSize(),
-                            tint = MaterialTheme.colorScheme.primary,
-                            alpha = 0.05f
+                            tint = gradientColors.first(),
+                            alpha = if (isDark) 0.08f else 0.05f
                         )
-                        Column(modifier = Modifier.padding(20.dp)) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                // Avatar with Age Group emoji
                                 Box(
                                     modifier = Modifier
                                         .size(54.dp)
                                         .clip(CircleShape)
-                                        .background(Color(ageTier.badgeColor).copy(alpha = 0.2f)),
+                                        .background(Brush.linearGradient(gradientColors)),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text(text = ageTier.iconEmoji, fontSize = 28.sp)
+                                    Text(text = levelStatus.current.iconEmoji, fontSize = 27.sp)
                                 }
-
-                                Spacer(modifier = Modifier.size(12.dp))
 
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = "مرحباً، ${profile.name} 👋",
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            text = "${profile.calculatedAge} سنة • ",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Text(
-                                            text = ageTier.titleAr,
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = Color(ageTier.badgeColor)
-                                        )
-                                    }
+                                    Text(
+                                        text = "مستوى ${levelStatus.current.level}: ${levelStatus.current.nameAr} • ${league.iconEmoji} ${league.titleAr}",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
 
-                                // Streak Pill
+                                // Streak Flame Pill
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(14.dp))
@@ -267,74 +331,75 @@ fun HomeScreen(
                                             tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(16.dp)
                                         )
-                                        Spacer(modifier = Modifier.size(4.dp))
+                                        Spacer(modifier = Modifier.size(3.dp))
                                         Text(
-                                            text = "${profile.currentStreakDays} يوم",
-                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                            text = "${profile.currentStreakDays}ي",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
                                             color = MaterialTheme.colorScheme.onPrimaryContainer
                                         )
                                     }
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            // Level & XP Bar
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    text = levelTitle,
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Text(
-                                    text = "${profile.totalPoints} / $maxPts نقطة",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                            // 10-Level XP & Accuracy-Gate Progress
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = levelStatus.next?.let { "القادم: ${it.nameAr} (دقة ${it.minAccuracyPct}٪+)" }
+                                            ?: "👑 القمة العليا: سيد العقول",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        text = "${levelStatus.currentXp} / ${levelStatus.next?.requiredXp ?: levelStatus.currentXp} XP",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                                        color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                                LinearProgressIndicator(
+                                    progress = { levelStatus.xpProgressFraction },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(8.dp)
+                                        .clip(RoundedCornerShape(6.dp)),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    trackColor = MaterialTheme.colorScheme.surfaceVariant
                                 )
                             }
 
-                            Spacer(modifier = Modifier.height(8.dp))
-
-                            LinearProgressIndicator(
-                                progress = { levelFraction },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(8.dp)
-                                    .clip(RoundedCornerShape(6.dp)),
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.surfaceVariant
-                            )
-
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            // Stats Summary Row
+                            // Quick Stats Row
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 StatBadge(
-                                    icon = "⭐",
-                                    title = "النقاط",
-                                    value = "${profile.totalPoints}",
+                                    icon = "⚡",
+                                    title = "الخبرة XP",
+                                    value = "${levelStatus.currentXp}",
                                     backgroundColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
                                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                     modifier = Modifier.weight(1f)
                                 )
                                 StatBadge(
-                                    icon = "🎮",
-                                    title = "الاختبارات",
-                                    value = "${profile.quizzesCompleted}",
+                                    icon = "🎯",
+                                    title = "الدقة",
+                                    value = "${levelStatus.currentAccuracyPct}٪",
                                     backgroundColor = statBlueBg,
                                     contentColor = statBlueFg,
                                     modifier = Modifier.weight(1f)
                                 )
                                 StatBadge(
                                     icon = "🏆",
-                                    title = "أعلى رقم",
+                                    title = "الأفضل",
                                     value = "${profile.bestScore}",
                                     backgroundColor = statGoldBg,
                                     contentColor = statGoldFg,
@@ -342,29 +407,49 @@ fun HomeScreen(
                                 )
                             }
 
-                            // Last Quiz Quick Summary Pill
+                            // Hero Primary CTA Button (Most Prominent Action)
+                            Button(
+                                onClick = { onStartQuiz(QuizCategory.COMPREHENSIVE, false) },
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(54.dp)
+                                    .testTag("mixed_quiz_button")
+                            ) {
+                                Text(
+                                    text = "ابدأ اللعب الآن — اختبار ذكاء شامل 🚀",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black)
+                                )
+                                Spacer(modifier = Modifier.size(6.dp))
+                                Icon(Icons.Default.PlayArrow, contentDescription = null)
+                            }
+
                             if (lastQuiz != null) {
-                                Spacer(modifier = Modifier.height(12.dp))
-                                val lastPct = if (lastQuiz.totalQuestions > 0) {
-                                    (lastQuiz.correctCount * 100) / lastQuiz.totalQuestions
-                                } else 0
+                                val lastPct = if (lastQuiz.totalQuestions > 0) (lastQuiz.correctCount * 100) / lastQuiz.totalQuestions else 0
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .clip(RoundedCornerShape(10.dp))
                                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "آخر اختبار: ${lastQuiz.categoryIcon} ${lastQuiz.categoryName}",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        text = "آخر تحدٍ: ${lastQuiz.categoryIcon} ${lastQuiz.categoryName}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
                                     )
                                     Text(
                                         text = "${lastQuiz.correctCount}/${lastQuiz.totalQuestions} ($lastPct٪)",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                         color = MaterialTheme.colorScheme.primary
                                     )
                                 }
@@ -374,7 +459,7 @@ fun HomeScreen(
                 }
             }
 
-            // Resume Interrupted Quiz Banner
+            // 2. Resume Interrupted Quiz Banner
             if (hasSavedSession) {
                 item(span = { GridItemSpan(2) }) {
                     Card(
@@ -383,163 +468,45 @@ fun HomeScreen(
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.4f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
+                        Column(
                             modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text(text = "⏯️", fontSize = 26.sp)
-                            Spacer(modifier = Modifier.size(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "لديك اختبار غير مكتمل",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                                Text(
-                                    text = "استكمل من حيث توقفت دون فقدان تقدمك",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
-                                )
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                OutlinedButton(
-                                    onClick = onDiscardSavedSession,
-                                    shape = RoundedCornerShape(10.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                                ) {
-                                    Text("تجاهل", style = MaterialTheme.typography.labelMedium)
-                                }
-                                Button(
-                                    onClick = onResumeSavedQuiz,
-                                    shape = RoundedCornerShape(10.dp),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                    modifier = Modifier.testTag("resume_saved_quiz_button")
-                                ) {
-                                    Text("استكمال", fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Futuristic 5D Cognitive Radar Matrix
-            item(span = { GridItemSpan(2) }) {
-                CognitiveRadarMatrix(
-                    userProfile = profile,
-                    mistakesCount = mistakesCount
-                )
-            }
-
-            // Daily Challenge Card & Encouragement Section
-            item(span = { GridItemSpan(2) }) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!isDailyCompletedToday) {
-                        Card(
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = warmBannerBg),
-                            border = BorderStroke(1.dp, GoldYellow.copy(alpha = 0.45f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(text = "💡", fontSize = 24.sp)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(text = "⏯️", fontSize = 24.sp)
                                 Spacer(modifier = Modifier.size(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "رسالة تشجيعية: تحدي اليوم بانتظارك!",
+                                        text = "لديك اختبار غير مكتمل",
                                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = warmBannerTitle
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
                                     )
-                                    Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        text = "لم تكمل تحديك اليومي بعد! حافظ على سلسلة انتصاراتك (${profile.currentStreakDays} أيام 🔥) واكسب 100 نقطة إضافية الآن.",
+                                        text = "استكمل من نفس السؤال دون فقدان تقدمك",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = warmBannerBody
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
                                     )
                                 }
                             }
-                        }
-                    }
-
-                    Card(
-                        shape = RoundedCornerShape(22.dp),
-                        colors = CardDefaults.cardColors(containerColor = dailyCardBg),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(22.dp))
-                            .clickable(enabled = !isDailyCompletedToday) {
-                                onStartQuiz(QuizCategory.COMPREHENSIVE, true)
-                            }
-                            .testTag("daily_challenge_button")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(18.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(50.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (isDailyCompletedToday) SuccessGreen.copy(alpha = 0.2f)
-                                        else GoldYellow.copy(alpha = 0.25f)
-                                    ),
-                                contentAlignment = Alignment.Center
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(
-                                    text = if (isDailyCompletedToday) "✅" else "🎯",
-                                    fontSize = 24.sp
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.size(14.dp))
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = "التحدي اليومي",
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Spacer(modifier = Modifier.size(6.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(GoldYellow.copy(alpha = 0.22f))
-                                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                                    ) {
-                                        Text(
-                                            text = "+100 إضافية",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = warmBannerBody
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = if (isDailyCompletedToday) "أحسنت! أكملت تحدي اليوم، عُد غداً للمزيد 🔥"
-                                    else "١٠ أسئلة ذكية مخصصة لعمرك لاختبار سرعة بديهتك",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.size(8.dp))
-
-                            if (!isDailyCompletedToday) {
-                                Button(
-                                    onClick = { onStartQuiz(QuizCategory.COMPREHENSIVE, true) },
+                                OutlinedButton(
+                                    onClick = onDiscardSavedSession,
                                     shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color(0xFFD97706),
-                                        contentColor = Color.White
-                                    )
+                                    modifier = Modifier.weight(1f)
                                 ) {
-                                    Text("ابدأ", fontWeight = FontWeight.Bold)
+                                    Text("تجاهل")
+                                }
+                                Button(
+                                    onClick = onResumeSavedQuiz,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .weight(1.4f)
+                                        .testTag("resume_saved_quiz_button")
+                                ) {
+                                    Text("استكمال الآن ▶️", fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -547,385 +514,277 @@ fun HomeScreen(
                 }
             }
 
-            // Quick Play Mixed Quiz Banner
-            item(span = { GridItemSpan(2) }) {
-                Card(
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .clickable { onStartQuiz(QuizCategory.COMPREHENSIVE, false) }
-                        .testTag("mixed_quiz_button")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(20.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.2f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(text = "✨", fontSize = 24.sp)
-                        }
-
-                        Spacer(modifier = Modifier.size(14.dp))
-
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "اختبار شامل ومختلط",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onPrimary
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "مزيج متكامل من جميع العلوم والذكاء",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
-                            )
-                        }
-
-                        Icon(
-                            imageVector = Icons.Default.PlayArrow,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(28.dp)
-                        )
-                    }
-                }
-            }
-
-            // Practice Mode (Untimed Calm Training) Card
-            item(span = { GridItemSpan(2) }) {
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .clickable { onStartPracticeQuiz() }
-                        .testTag("practice_quiz_button")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(46.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.secondaryContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(text = "🧘", fontSize = 22.sp)
-                        }
-                        Spacer(modifier = Modifier.size(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "وضع التدريب الهادئ (بلا مؤقت)",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "تعلّم وتدرّب بهدوء مع الشروحات الفورية دون ضغط الوقت",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.Default.PlayArrow,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                }
-            }
-
-            // Futuristic Blitz Neural Challenge Card
-            item(span = { GridItemSpan(2) }) {
-                val gradientColors = LocalThemeGradient.current
-                Card(
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(
-                        width = 1.5.dp,
-                        brush = Brush.linearGradient(
-                            listOf(Color(0xFFF59E0B), gradientColors.first())
-                        )
-                    ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .clickable { onStartBlitzQuiz() }
-                        .testTag("blitz_quiz_button")
-                ) {
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        SubtleGeometricOrnament(
-                            modifier = Modifier.matchParentSize(),
-                            tint = Color(0xFFF59E0B),
-                            alpha = 0.05f
-                        )
-                        Row(
-                            modifier = Modifier.padding(18.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(50.dp)
-                                    .clip(CircleShape)
-                                    .background(warmBannerBg),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(text = "⚡", fontSize = 26.sp)
-                            }
-
-                            Spacer(modifier = Modifier.size(14.dp))
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = "ومضات الاسترجاع الفائق",
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Spacer(modifier = Modifier.size(6.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(warmBannerBg)
-                                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                                    ) {
-                                        Text(
-                                            text = "سرعة قصوى ٧ث",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = warmBannerBody
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = "تحدي عصبي متقدم: استرجع الإجابة الصحيحة في أقل من ٧ ثوانٍ لتشغيل البديهة الخاطفة!",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.size(8.dp))
-
-                            Button(
-                                onClick = onStartBlitzQuiz,
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFFD97706),
-                                    contentColor = Color.White
-                                )
-                            ) {
-                                Text("انطلق ⚡", fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Smart Mistakes Review Banner
-            if (mistakesCount > 0) {
+            // 3. Daily Missions Interactive Strip
+            if (todayMissions.isNotEmpty()) {
                 item(span = { GridItemSpan(2) }) {
                     Card(
                         shape = RoundedCornerShape(22.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(22.dp))
-                            .clickable { onStartMistakesReview() }
-                            .testTag("mistakes_review_button")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(18.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(46.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.2f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(text = "🎯", fontSize = 22.sp)
-                            }
-
-                            Spacer(modifier = Modifier.size(12.dp))
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = "مراجعة وتصحيح الأخطاء",
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onTertiaryContainer
-                                    )
-                                    Spacer(modifier = Modifier.size(6.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(MaterialTheme.colorScheme.tertiary)
-                                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                                    ) {
-                                        Text(
-                                            text = "$mistakesCount أسئلة",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.onTertiary
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = "تدرّب على الأسئلة التي أخطأت فيها سابقاً لتثبيت المعرفة والتفوق",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f)
-                                )
-                            }
-
-                            Icon(
-                                imageVector = Icons.Default.PlayArrow,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Favorites Review Banner
-            if (favoritesCount > 0) {
-                item(span = { GridItemSpan(2) }) {
-                    Card(
-                        shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, GoldYellow.copy(alpha = 0.5f)),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
-                            .clickable { onStartFavoritesQuiz() }
-                            .testTag("favorites_review_button")
+                            .testTag("daily_missions_card")
                     ) {
-                        Row(
+                        Column(
                             modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(CircleShape)
-                                    .background(warmBannerBg),
-                                contentAlignment = Alignment.Center
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(text = "⭐", fontSize = 20.sp)
-                            }
-                            Spacer(modifier = Modifier.size(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "الأسئلة المفضلة ($favoritesCount)",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    text = "📋 المهام اليومية",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
+                                val doneCount = todayMissions.count { it.isCompleted }
                                 Text(
-                                    text = "راجع الأسئلة التي حفظتها في أي وقت",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    text = "مكتمل $doneCount/${todayMissions.size}",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                             }
-                            Icon(
-                                imageVector = Icons.Default.PlayArrow,
-                                contentDescription = null,
-                                tint = GoldYellow,
-                                modifier = Modifier.size(24.dp)
-                            )
+                            todayMissions.forEach { mission ->
+                                val frac = (mission.currentProgress.toFloat() / mission.targetCount.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                                        .padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Text(text = mission.iconEmoji, fontSize = 20.sp)
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(
+                                            text = mission.description,
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        LinearProgressIndicator(
+                                            progress = { frac },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(5.dp)
+                                                .clip(RoundedCornerShape(3.dp)),
+                                            color = if (mission.isCompleted) SuccessGreen else MaterialTheme.colorScheme.primary,
+                                            trackColor = MaterialTheme.colorScheme.surface
+                                        )
+                                    }
+                                    when {
+                                        mission.isClaimed -> Text(
+                                            text = "✅",
+                                            fontSize = 18.sp
+                                        )
+                                        mission.isCompleted -> Button(
+                                            onClick = { onClaimMission(mission.missionKey) },
+                                            shape = RoundedCornerShape(10.dp),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen),
+                                            modifier = Modifier
+                                                .height(32.dp)
+                                                .testTag("claim_mission_${mission.missionType}")
+                                        ) {
+                                            Text("+${mission.xpReward} XP", fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                                        }
+                                        else -> Text(
+                                            text = "${mission.currentProgress}/${mission.targetCount}",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
 
-            // Category Section Title
+            // 4. Unified Special Game Modes Hub (Fixes Screenshot 1 completely!)
             item(span = { GridItemSpan(2) }) {
                 Text(
-                    text = "اختر مجال التحدي 📚",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    text = "أوضاع اللعب والتحديات الخاصة 🎮",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
                     color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+                    modifier = Modifier.padding(top = 4.dp)
                 )
             }
 
-            // 9 Category Grid Items
-            items(categories) { cat ->
-                val countForCategory = categoryCounts[cat] ?: 0
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .clickable { onStartQuiz(cat, false) }
-                        .testTag("category_${cat.id}")
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(46.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(cat.lightColor).copy(alpha = 0.15f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(text = cat.iconEmoji, fontSize = 24.sp)
-                            }
-                            if (countForCategory > 0) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                                        .padding(horizontal = 7.dp, vertical = 3.dp)
-                                ) {
-                                    Text(
-                                        text = "$countForCategory سؤال",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
+            // Daily Brain Challenge
+            item(span = { GridItemSpan(2) }) {
+                GameModeCard(
+                    title = "التحدي اليومي الموحّد",
+                    description = if (isDailyCompletedToday) "أحسنت! أنجزت تحدي اليوم، عُد غداً لتحدٍ جديد ومكافآت إضافية."
+                    else "نفس الـ ١٠ أسئلة لجميع المشاركين اليوم مع مكافأة +100 نقطة وشارة يومية!",
+                    iconEmoji = if (isDailyCompletedToday) "✅" else "🎯",
+                    accentStart = Color(0xFFD97706),
+                    accentEnd = Color(0xFFF59E0B),
+                    badgeText = if (isDailyCompletedToday) "مكتمل اليوم" else "+100 نقطة وXP",
+                    difficultyLabel = "⚖️ متدرج",
+                    durationLabel = "⏱️ ~4 د",
+                    questionCountLabel = "📋 10 أسئلة",
+                    ctaLabel = if (isDailyCompletedToday) "أكملت تحدي اليوم 🔥" else "ابدأ التحدي اليومي",
+                    enabled = !isDailyCompletedToday,
+                    testTagName = "daily_challenge_button",
+                    onClick = { onStartQuiz(QuizCategory.COMPREHENSIVE, true) }
+                )
+            }
 
-                        Text(
-                            text = cat.titleAr,
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+            // Blitz Neural Challenge (Screenshot 1 FIXED!)
+            item(span = { GridItemSpan(2) }) {
+                GameModeCard(
+                    title = "ومضات الاسترجاع الفائق",
+                    description = "تحدٍ عصبي سريع: استرجع الإجابة الصحيحة في ٧ ثوانٍ فقط لكل سؤال لتفعيل البديهة الخاطفة!",
+                    iconEmoji = "⚡",
+                    accentStart = Color(0xFFEA580C),
+                    accentEnd = Color(0xFFF59E0B),
+                    badgeText = "سرعة قصوى ٧ث",
+                    difficultyLabel = "🔥 صعب",
+                    durationLabel = "⏱️ 70 ثانية",
+                    questionCountLabel = "📋 10 أسئلة",
+                    personalBestLabel = if (profile.bestScore > 0) "🏆 أفضل: ${profile.bestScore}" else null,
+                    ctaLabel = "انطلق للومضات ⚡",
+                    testTagName = "blitz_quiz_button",
+                    onClick = onStartBlitzQuiz
+                )
+            }
 
-                        Text(
-                            text = cat.descriptionAr,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2
-                        )
-                    }
+            // Boss Challenge (معركة العقل)
+            item(span = { GridItemSpan(2) }) {
+                GameModeCard(
+                    title = "معركة العقل — تحدي الزعيم",
+                    description = "٤ مراحل متصاعدة الصعوبة تنتهي بمواجهة الزعيم الأسطوري! حقق ٦ من ٨ للفوز بـ +150 XP.",
+                    iconEmoji = "🐉",
+                    accentStart = NeonPurple,
+                    accentEnd = Color(0xFFEC4899),
+                    badgeText = if (profile.bossesDefeated > 0) "انتصارات: ${profile.bossesDefeated} 🏆" else "مكافأة +150 XP",
+                    difficultyLabel = "🟣 خبير ← عبقري",
+                    durationLabel = "⏱️ ~3 د",
+                    questionCountLabel = "⚔️ 8 مراحل",
+                    ctaLabel = "خُض معركة الزعيم ⚔️",
+                    testTagName = "boss_battle_button",
+                    onClick = onStartBossBattle
+                )
+            }
+
+            // Time Warp Challenge (تقلّص الزمن)
+            item(span = { GridItemSpan(2) }) {
+                GameModeCard(
+                    title = "تحدي تقلّص الزمن (Time Warp)",
+                    description = "تحدٍ اختياري مشوّق تتقلص فيه مدة الإجابة تدريجياً من 20ث إلى 15ث ثم 10ث ثم 7 ثوانٍ!",
+                    iconEmoji = "⏳",
+                    accentStart = ElectricBlue,
+                    accentEnd = CyberCyan,
+                    badgeText = "20ث ← 15ث ← 10ث ← 7ث",
+                    difficultyLabel = "📈 متصاعد",
+                    durationLabel = "⏱️ ~2 د",
+                    questionCountLabel = "📋 10 أسئلة",
+                    ctaLabel = "ابدأ تقلّص الزمن ⏳",
+                    testTagName = "time_warp_button",
+                    onClick = onStartTimeWarp
+                )
+            }
+
+            // Friend Seed Challenge (تحدي صديق بنفس الأسئلة)
+            item(span = { GridItemSpan(2) }) {
+                GameModeCard(
+                    title = "تحدي صديق بنفس الأسئلة",
+                    description = "أنشئ كود تحدٍ مشترك أو أدخل كود صديقك للعب نفس المجموعة بالضبط ومقارنة النتيجة دون إنترنت.",
+                    iconEmoji = "🤝",
+                    accentStart = Color(0xFF0D9488),
+                    accentEnd = SuccessGreen,
+                    badgeText = "محلي بكود مشترك",
+                    difficultyLabel = "⚖️ عادل 100%",
+                    durationLabel = "⏱️ ~4 د",
+                    questionCountLabel = "📋 10 أسئلة",
+                    ctaLabel = "إنشاء / إدخال كود التحدي 🤝",
+                    testTagName = "friend_challenge_button",
+                    onClick = { showFriendDialog = true }
+                )
+            }
+
+            // Practice Mode
+            item(span = { GridItemSpan(2) }) {
+                GameModeCard(
+                    title = "وضع التدريب الهادئ (بلا مؤقت)",
+                    description = "تدرّب وتعلّم بهدوء مع الشروحات الفورية والتلميحات دون أي ضغط زمني.",
+                    iconEmoji = "🧘",
+                    accentStart = Color(0xFF4F46E5),
+                    accentEnd = Color(0xFF6366F1),
+                    badgeText = "بلا مؤقت",
+                    difficultyLabel = "🟢 مريح",
+                    questionCountLabel = "📋 10 أسئلة",
+                    ctaLabel = "ابدأ التدريب الهادئ 🧘",
+                    testTagName = "practice_quiz_button",
+                    onClick = onStartPracticeQuiz
+                )
+            }
+
+            // Mistakes Review & Favorites (only shown when > 0)
+            if (mistakesCount > 0) {
+                item(span = { GridItemSpan(2) }) {
+                    GameModeCard(
+                        title = "مراجعة وتصحيح الأخطاء",
+                        description = "تدرّب على الأسئلة التي أخطأت فيها سابقاً لتثبيت المعلومة وإزالتها من قائمة الأخطاء.",
+                        iconEmoji = "🎯",
+                        accentStart = Color(0xFF0F766E),
+                        accentEnd = CyberCyan,
+                        badgeText = "$mistakesCount أسئلة تنتظرك",
+                        ctaLabel = "راجع أخطاءك الآن 🎯",
+                        testTagName = "mistakes_review_button",
+                        onClick = onStartMistakesReview
+                    )
                 }
+            }
+
+            if (favoritesCount > 0) {
+                item(span = { GridItemSpan(2) }) {
+                    GameModeCard(
+                        title = "الأسئلة المفضلة المحفوظة",
+                        description = "استعرض وتدرّب على الأسئلة المميزة التي حفظتها بعلامة المفضلة.",
+                        iconEmoji = "⭐",
+                        accentStart = Color(0xFFB45309),
+                        accentEnd = GoldYellow,
+                        badgeText = "$favoritesCount سؤال محفوظ",
+                        ctaLabel = "ابدأ مراجعة المفضلة ⭐",
+                        testTagName = "favorites_review_button",
+                        onClick = onStartFavoritesQuiz
+                    )
+                }
+            }
+
+            // 5. Upgraded Neural Intelligence Profile + Brain Evolution Map + Intelligence Signature (Screenshot 2 FIXED!)
+            item(span = { GridItemSpan(2) }) {
+                CognitiveRadarMatrix(
+                    userProfile = profile,
+                    historyList = historyList,
+                    mistakesCount = mistakesCount,
+                    onStartRecommendedCategory = { cat -> onStartQuiz(cat, false) }
+                )
+            }
+
+            // 6. 9 Uniform Category Game Cards
+            item(span = { GridItemSpan(2) }) {
+                Text(
+                    text = "اختر مجال التحدي 📚",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)
+                )
+            }
+
+            items(categories) { cat ->
+                CategoryGameCard(
+                    category = cat,
+                    questionCount = categoryCounts[cat] ?: 0,
+                    bestScoreForCategory = bestScoreByCategory[cat.titleAr],
+                    onClick = { onStartQuiz(cat, false) }
+                )
             }
         }
     }

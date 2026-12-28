@@ -117,8 +117,9 @@ data class RawQuestion(
         fun mapDifficultyString(raw: String): DifficultyLevel = when (raw.trim().lowercase()) {
             "easy", "سهل", "1", "2", "3" -> DifficultyLevel.EASY
             "medium", "متوسط", "4", "5", "6" -> DifficultyLevel.MEDIUM
-            "hard", "صعب", "7", "8" -> DifficultyLevel.HARD
-            "genius", "للعباقرة", "عبقري", "9", "10" -> DifficultyLevel.GENIUS
+            "hard", "صعب", "7" -> DifficultyLevel.HARD
+            "expert", "خبير", "8" -> DifficultyLevel.EXPERT
+            "genius", "master", "للعباقرة", "عبقري", "أستاذ", "9", "10" -> DifficultyLevel.GENIUS
             else -> DifficultyLevel.MEDIUM
         }
     }
@@ -596,6 +597,22 @@ class QuestionRepository(private val context: Context? = null) {
 
         val dynamicQ = QuestionEngine.generateDynamicQuestion(category, userAge, targetDifficulty)
         return listOf(dynamicQ)
+    }
+
+    /**
+     * Deterministic seeded question picker for Friend Challenges (same 6-char code = identical questions
+     * & identical option order across devices, 100% offline) and shared Daily Brain Challenges.
+     */
+    fun getSeededQuestions(seed: Long, count: Int = 10): List<Question> {
+        ensureLoadedSync()
+        val stablePool = _domainQuestions
+            .filter { it.type != "memory_interactive" }
+            .sortedBy { it.id }
+        if (stablePool.isEmpty()) return emptyList()
+        val rng = kotlin.random.Random(seed)
+        return stablePool.shuffled(rng)
+            .take(count)
+            .map { it.shuffledOptions(rng) }
     }
 
     fun getDailyChallengeQuestions(

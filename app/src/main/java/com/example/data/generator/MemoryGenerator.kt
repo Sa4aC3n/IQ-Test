@@ -61,6 +61,7 @@ object MemoryGenerator {
             DifficultyLevel.EASY -> 5
             DifficultyLevel.MEDIUM -> 4
             DifficultyLevel.HARD -> 3
+            DifficultyLevel.EXPERT -> 3
             DifficultyLevel.GENIUS -> 3
         }
 
@@ -116,6 +117,7 @@ object MemoryGenerator {
             DifficultyLevel.EASY -> 5
             DifficultyLevel.MEDIUM -> 4
             DifficultyLevel.HARD -> 3
+            DifficultyLevel.EXPERT -> 3
             DifficultyLevel.GENIUS -> 2
         }
 
@@ -175,6 +177,7 @@ object MemoryGenerator {
             DifficultyLevel.EASY -> 5
             DifficultyLevel.MEDIUM -> 4
             DifficultyLevel.HARD -> 3
+            DifficultyLevel.EXPERT -> 3
             DifficultyLevel.GENIUS -> 3
         }
 

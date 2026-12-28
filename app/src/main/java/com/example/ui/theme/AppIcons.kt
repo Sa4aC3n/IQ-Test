@@ -804,4 +804,101 @@ object AppIcons {
             }
         }
     }
+
+    val Pause: ImageVector by lazy {
+        icon("Pause") {
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(6f, 19f)
+                horizontalLineTo(10f)
+                verticalLineTo(5f)
+                horizontalLineTo(6f)
+                verticalLineTo(19f)
+                close()
+                moveTo(14f, 5f)
+                verticalLineTo(19f)
+                horizontalLineTo(18f)
+                verticalLineTo(5f)
+                horizontalLineTo(14f)
+                close()
+            }
+        }
+    }
+
+    val Bolt: ImageVector by lazy {
+        icon("Bolt") {
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(11f, 21f)
+                horizontalLineTo(10f)
+                lineTo(11f, 14f)
+                horizontalLineTo(7.5f)
+                curveTo(6.92f, 14f, 6.93f, 13.68f, 7.12f, 13.34f)
+                lineTo(13.12f, 3f)
+                horizontalLineTo(14f)
+                lineTo(13f, 10f)
+                horizontalLineTo(16.5f)
+                curveTo(17.08f, 10f, 17.06f, 10.33f, 16.88f, 10.66f)
+                lineTo(11f, 21f)
+                close()
+            }
+        }
+    }
+
+    val Leaderboard: ImageVector by lazy {
+        icon("Leaderboard") {
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(7.5f, 21f)
+                horizontalLineTo(2f)
+                verticalLineTo(9f)
+                horizontalLineTo(7.5f)
+                verticalLineTo(21f)
+                close()
+                moveTo(14.75f, 3f)
+                horizontalLineTo(9.25f)
+                verticalLineTo(21f)
+                horizontalLineTo(14.75f)
+                verticalLineTo(3f)
+                close()
+                moveTo(22f, 11f)
+                horizontalLineTo(16.5f)
+                verticalLineTo(21f)
+                horizontalLineTo(22f)
+                verticalLineTo(11f)
+                close()
+            }
+        }
+    }
+
+    val Groups: ImageVector by lazy {
+        icon("Groups") {
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(16f, 11f)
+                curveTo(17.66f, 11f, 18.99f, 9.66f, 18.99f, 8f)
+                curveTo(18.99f, 6.34f, 17.66f, 5f, 16f, 5f)
+                curveTo(14.34f, 5f, 13f, 6.34f, 13f, 8f)
+                curveTo(13f, 9.66f, 14.34f, 11f, 16f, 11f)
+                close()
+                moveTo(8f, 11f)
+                curveTo(9.66f, 11f, 10.99f, 9.66f, 10.99f, 8f)
+                curveTo(10.99f, 6.34f, 9.66f, 5f, 8f, 5f)
+                curveTo(6.34f, 5f, 5f, 6.34f, 5f, 8f)
+                curveTo(5f, 9.66f, 6.34f, 11f, 8f, 11f)
+                close()
+                moveTo(8f, 13f)
+                curveTo(5.67f, 13f, 1f, 14.17f, 1f, 16.5f)
+                verticalLineTo(19f)
+                horizontalLineTo(15f)
+                verticalLineTo(16.5f)
+                curveTo(15f, 14.17f, 10.33f, 13f, 8f, 13f)
+                close()
+                moveTo(16f, 13f)
+                curveTo(15.71f, 13f, 15.38f, 13.02f, 15.03f, 13.05f)
+                curveTo(16.19f, 13.89f, 17f, 15.02f, 17f, 16.5f)
+                verticalLineTo(19f)
+                horizontalLineTo(23f)
+                verticalLineTo(16.5f)
+                curveTo(23f, 14.17f, 18.33f, 13f, 16f, 13f)
+                close()
+            }
+        }
+    }
 }

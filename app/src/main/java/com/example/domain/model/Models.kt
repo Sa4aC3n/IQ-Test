@@ -1,7 +1,5 @@
 package com.example.domain.model
 
-import androidx.compose.ui.graphics.Color
-
 enum class QuizCategory(
     val id: String,
     val titleAr: String,
@@ -97,6 +95,11 @@ enum class QuizCategory(
     }
 }
 
+/**
+ * 5-Tier Real Difficulty Progression:
+ * EASY -> MEDIUM -> HARD -> EXPERT -> GENIUS (Master)
+ * Enum names EASY/MEDIUM/HARD/GENIUS remain preserved for Room & backup compatibility.
+ */
 enum class DifficultyLevel(
     val titleAr: String,
     val iconEmoji: String,
@@ -122,8 +125,15 @@ enum class DifficultyLevel(
         titleAr = "صعب",
         iconEmoji = "🟠",
         basePoints = 30,
-        timeLimitSeconds = 45,
+        timeLimitSeconds = 40,
         colorHex = 0xFFF97316
+    ),
+    EXPERT(
+        titleAr = "خبير",
+        iconEmoji = "🟣",
+        basePoints = 40,
+        timeLimitSeconds = 50,
+        colorHex = 0xFF8B5CF6
     ),
     GENIUS(
         titleAr = "للعباقرة",
@@ -136,17 +146,159 @@ enum class DifficultyLevel(
     fun nextLevel(): DifficultyLevel = when (this) {
         EASY -> MEDIUM
         MEDIUM -> HARD
-        HARD -> GENIUS
+        HARD -> EXPERT
+        EXPERT -> GENIUS
         GENIUS -> GENIUS
     }
 
     fun prevLevel(): DifficultyLevel = when (this) {
-        GENIUS -> HARD
+        GENIUS -> EXPERT
+        EXPERT -> HARD
         HARD -> MEDIUM
         MEDIUM -> EASY
         EASY -> EASY
     }
 }
+
+enum class QuizGameMode(val titleAr: String, val iconEmoji: String) {
+    STANDARD("اختبار قياسي", "✨"),
+    DAILY_CHALLENGE("التحدي اليومي", "🎯"),
+    PRACTICE("التدريب الهادئ", "🧘"),
+    BLITZ("ومضات الاسترجاع الفائق", "⚡"),
+    BOSS_BATTLE("معركة العقل (الزعيم)", "🐉"),
+    TIME_WARP("تحدي تقلّص الزمن", "⏳"),
+    MISTAKES_REVIEW("مراجعة الأخطاء", "🎯"),
+    FAVORITES_REVIEW("الأسئلة المفضلة", "⭐"),
+    FRIEND_SEED("تحدي صديق مشترك", "🤝")
+}
+
+enum class AchievementRarity(
+    val titleAr: String,
+    val colorHex: Long
+) {
+    COMMON("عادي", 0xFF10B981),
+    RARE("نادر", 0xFF3B82F6),
+    EPIC("ملحمي", 0xFF8B5CF6),
+    LEGENDARY("أسطوري", 0xFFF59E0B)
+}
+
+enum class LeagueTier(
+    val id: String,
+    val titleAr: String,
+    val iconEmoji: String,
+    val minXp: Int,
+    val minAccuracyPct: Int,
+    val colorHex: Long,
+    val rewardDescAr: String
+) {
+    BRONZE(
+        id = "bronze",
+        titleAr = "الدوري البرونزي",
+        iconEmoji = "🥉",
+        minXp = 0,
+        minAccuracyPct = 0,
+        colorHex = 0xFFCD7F32,
+        rewardDescAr = "بوابة التحدي والانطلاق"
+    ),
+    SILVER(
+        id = "silver",
+        titleAr = "الدوري الفضي",
+        iconEmoji = "🥈",
+        minXp = 600,
+        minAccuracyPct = 50,
+        colorHex = 0xFF94A3B8,
+        rewardDescAr = "شارة فضية + مكافأة صعود"
+    ),
+    GOLD(
+        id = "gold",
+        titleAr = "الدوري الذهبي",
+        iconEmoji = "🥇",
+        minXp = 1800,
+        minAccuracyPct = 60,
+        colorHex = 0xFFF59E0B,
+        rewardDescAr = "تاج ذهبي + لقب منافس متقدم"
+    ),
+    PLATINUM(
+        id = "platinum",
+        titleAr = "الدوري البلاتيني",
+        iconEmoji = "💠",
+        minXp = 4000,
+        minAccuracyPct = 68,
+        colorHex = 0xFF06B6D4,
+        rewardDescAr = "إطار بلاتيني لامع"
+    ),
+    DIAMOND(
+        id = "diamond",
+        titleAr = "الدوري الماسي",
+        iconEmoji = "💎",
+        minXp = 7500,
+        minAccuracyPct = 75,
+        colorHex = 0xFF3B82F6,
+        rewardDescAr = "وسام ماسي نادر"
+    ),
+    ELITE(
+        id = "elite",
+        titleAr = "دوري النخبة",
+        iconEmoji = "👑",
+        minXp = 12000,
+        minAccuracyPct = 82,
+        colorHex = 0xFF8B5CF6,
+        rewardDescAr = "قاعة أساطير العقول + التاج الملكي"
+    );
+
+    fun nextLeague(): LeagueTier? = entries.getOrNull(ordinal + 1)
+
+    companion object {
+        fun fromId(id: String): LeagueTier = entries.find { it.id == id } ?: BRONZE
+    }
+}
+
+data class PlayerLevelSpec(
+    val level: Int,
+    val nameAr: String,
+    val subtitleAr: String,
+    val iconEmoji: String,
+    val requiredXp: Int,
+    val minAccuracyPct: Int,
+    val minQuizzes: Int,
+    val colorHex: Long
+)
+
+data class PlayerLevelStatus(
+    val current: PlayerLevelSpec,
+    val next: PlayerLevelSpec?,
+    val xpProgressFraction: Float,
+    val currentXp: Int,
+    val currentAccuracyPct: Int,
+    val currentQuizzes: Int,
+    val meetsNextXp: Boolean,
+    val meetsNextAccuracy: Boolean,
+    val meetsNextQuizzes: Boolean
+)
+
+data class CognitiveAxisScore(
+    val id: String,
+    val titleAr: String,
+    val iconEmoji: String,
+    val ratio: Float,
+    val percent: Int,
+    val colorHex: Long
+)
+
+data class NeuralProfileSnapshot(
+    val axes: List<CognitiveAxisScore>,
+    val brainPowerIndex: Int,
+    val rankTitleAr: String,
+    val rankEmoji: String,
+    val sampleSizeQuestions: Int,
+    val confidenceLabelAr: String,
+    val signatureTitleAr: String,
+    val signatureSummaryAr: String,
+    val topStrengthAr: String,
+    val focusAreaAr: String,
+    val recommendedCategory: QuizCategory,
+    val weeklyTrainingTipAr: String
+)
 
 enum class AgeGroupTier(
     val levelNumber: Int,
@@ -243,10 +395,10 @@ data class Question(
     val source: String = "fixed", // "fixed" or "generated"
     val memoryChallenge: MemoryChallengeData? = null
 ) {
-    fun shuffledOptions(): Question {
+    fun shuffledOptions(random: kotlin.random.Random = kotlin.random.Random.Default): Question {
         if (options.size <= 1) return this
         val indexedOptions = options.mapIndexed { idx, text -> idx to text }
-        val shuffled = indexedOptions.shuffled()
+        val shuffled = indexedOptions.shuffled(random)
         val newCorrectIndex = shuffled.indexOfFirst { it.first == correctIndex }
         return this.copy(
             options = shuffled.map { it.second },
@@ -262,7 +414,9 @@ data class QuestionAnswerResult(
     val timeSpentSeconds: Int,
     val basePoints: Int,
     val speedBonus: Int,
-    val difficultyAtTime: DifficultyLevel
+    val difficultyAtTime: DifficultyLevel,
+    val xpEarned: Int = 0,
+    val isLastSecondSave: Boolean = false
 ) {
     val totalPoints: Int get() = if (isCorrect) basePoints + speedBonus else 0
 }

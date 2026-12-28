@@ -1,5 +1,6 @@
 package com.example.ui.theme
 
+import android.provider.Settings
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -7,8 +8,10 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 
 enum class AppThemePalette(
     val id: String,
@@ -24,13 +27,13 @@ enum class AppThemePalette(
     COGNITIVE_NAVY(
         id = "cognitive_navy",
         titleAr = "الأزرق الذكي",
-        subtitleAr = "تركيز واحترافية عالية",
+        subtitleAr = "أزرق كهربائي وسيان مستقبلي",
         iconEmoji = "🧠",
         primaryColorLight = Color(0xFF1E3A8A),
-        primaryColorDark = Color(0xFF93C5FD),
-        secondaryColorLight = Color(0xFF4F46E5),
-        secondaryColorDark = Color(0xFFA5B4FC),
-        gradientColors = listOf(Color(0xFF1E3A8A), Color(0xFF4F46E5))
+        primaryColorDark = Color(0xFF60A5FA),
+        secondaryColorLight = Color(0xFF0891B2),
+        secondaryColorDark = Color(0xFF22D3EE),
+        gradientColors = listOf(Color(0xFF2563EB), Color(0xFF06B6D4))
     ),
     COSMIC_VIOLET(
         id = "cosmic_violet",
@@ -39,8 +42,8 @@ enum class AppThemePalette(
         iconEmoji = "🔮",
         primaryColorLight = Color(0xFF6750A4),
         primaryColorDark = Color(0xFFD0BCFF),
-        secondaryColorLight = Color(0xFF625B71),
-        secondaryColorDark = Color(0xFFCCC2DC),
+        secondaryColorLight = Color(0xFF7C3AED),
+        secondaryColorDark = Color(0xFFC4B5FD),
         gradientColors = listOf(Color(0xFF6750A4), Color(0xFF8B5CF6))
     ),
     CYBER_EMERALD(
@@ -119,12 +122,12 @@ enum class AppThemePalette(
     fun buildDarkColorScheme(): ColorScheme {
         return darkColorScheme(
             primary = primaryColorDark,
-            onPrimary = Color(0xFF0F172A),
-            primaryContainer = primaryColorLight.copy(alpha = 0.38f),
+            onPrimary = Color(0xFF071226),
+            primaryContainer = primaryColorLight.copy(alpha = 0.36f),
             onPrimaryContainer = Color(0xFFF8FAFC),
             secondary = secondaryColorDark,
-            onSecondary = Color(0xFF0F172A),
-            secondaryContainer = secondaryColorLight.copy(alpha = 0.35f),
+            onSecondary = Color(0xFF071226),
+            secondaryContainer = secondaryColorLight.copy(alpha = 0.32f),
             onSecondaryContainer = Color(0xFFF8FAFC),
             tertiary = TertiaryDark,
             onTertiary = OnTertiaryDark,
@@ -157,18 +160,32 @@ val LocalThemeGradient = staticCompositionLocalOf<List<Color>> {
 
 val LocalIsDarkTheme = staticCompositionLocalOf { false }
 
+val LocalReducedMotion = staticCompositionLocalOf { false }
+
 @Composable
 fun EkhtabirZakaakTheme(
     paletteId: String = "cognitive_navy",
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
+    val context = LocalContext.current
+    val reducedMotion = remember(context) {
+        runCatching {
+            val scale = Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
+            )
+            scale == 0f
+        }.getOrDefault(false)
+    }
     val palette = AppThemePalette.fromId(paletteId)
     val colorScheme = if (darkTheme) palette.buildDarkColorScheme() else palette.buildLightColorScheme()
 
     CompositionLocalProvider(
         LocalThemeGradient provides palette.gradientColors,
-        LocalIsDarkTheme provides darkTheme
+        LocalIsDarkTheme provides darkTheme,
+        LocalReducedMotion provides reducedMotion
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

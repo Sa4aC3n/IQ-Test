@@ -35,6 +35,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -84,6 +85,7 @@ fun SettingsScreen(
     onNavigateTab: (ScreenDestination) -> Unit,
     onNavigateToEditProfile: () -> Unit,
     onUpdateSettings: (sound: Boolean, vibration: Boolean, darkMode: Boolean, dailyReminder: Boolean) -> Unit,
+    onUpdateSoundVolume: (volume: Float) -> Unit = {},
     onUpdateThemeMode: (themeMode: String) -> Unit = {},
     onSelectThemePalette: (paletteId: String) -> Unit = {},
     onTestNotification: () -> Unit = {},
@@ -664,6 +666,37 @@ fun SettingsScreen(
                             },
                             modifier = Modifier.testTag("switch_sound")
                         )
+                    }
+
+                    // Independent Sound Effects Volume Slider
+                    if (profile.isSoundEnabled) {
+                        var sliderVal by remember(profile.soundVolume) { mutableStateOf(profile.soundVolume) }
+                        Column(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "مستوى صوت المؤثرات",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "${(sliderVal * 100).toInt()}٪",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Slider(
+                                value = sliderVal,
+                                onValueChange = { sliderVal = it },
+                                onValueChangeFinished = { onUpdateSoundVolume(sliderVal) },
+                                valueRange = 0f..1f,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("slider_sound_volume")
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))

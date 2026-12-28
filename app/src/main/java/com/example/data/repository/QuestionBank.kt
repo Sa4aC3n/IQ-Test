@@ -1031,6 +1031,69 @@ object QuestionBank {
             description = "اجمع أكثر من ١٠٠٠ نقطة إجمالية",
             iconEmoji = "⭐",
             pointsReward = 300
+        ),
+        com.example.data.local.AchievementEntity(
+            id = "ten_correct",
+            title = "بداية الإتقان",
+            description = "أجب إجابة صحيحة عن ١٠ أسئلة",
+            iconEmoji = "✅",
+            pointsReward = 60
+        ),
+        com.example.data.local.AchievementEntity(
+            id = "hundred_correct",
+            title = "الموسوعة الحية",
+            description = "أجب إجابة صحيحة عن ١٠٠ سؤال",
+            iconEmoji = "📚",
+            pointsReward = 250
+        ),
+        com.example.data.local.AchievementEntity(
+            id = "accuracy_90",
+            title = "قناص الدقة",
+            description = "حقق دقة ٩٠٪ أو أعلى في اختبار كامل",
+            iconEmoji = "🎯",
+            pointsReward = 120
+        ),
+        com.example.data.local.AchievementEntity(
+            id = "first_record",
+            title = "محطم الأرقام",
+            description = "سجّل رقماً قياسياً شخصياً جديداً",
+            iconEmoji = "📈",
+            pointsReward = 80
+        ),
+        com.example.data.local.AchievementEntity(
+            id = "daily_7",
+            title = "بطل الأسبوع",
+            description = "أكمل ٧ تحديات يومية",
+            iconEmoji = "🗓️",
+            pointsReward = 300
+        ),
+        com.example.data.local.AchievementEntity(
+            id = "last_second_hero",
+            title = "منقذ الثانية الأخيرة",
+            description = "أجب إجابة صحيحة في آخر ٣ ثوانٍ من العداد",
+            iconEmoji = "⏱️",
+            pointsReward = 100
+        ),
+        com.example.data.local.AchievementEntity(
+            id = "boss_slayer",
+            title = "قاهر الزعماء",
+            description = "انتصر في معركة العقل (تحدي الزعيم)",
+            iconEmoji = "🐉",
+            pointsReward = 250
+        ),
+        com.example.data.local.AchievementEntity(
+            id = "pro_tier",
+            title = "مستوى المحترف",
+            description = "ارتقِ إلى المستوى ٥ (المحترف) بدقة وخبرة عالية",
+            iconEmoji = "🏅",
+            pointsReward = 200
+        ),
+        com.example.data.local.AchievementEntity(
+            id = "elite_league",
+            title = "نخبة العقول",
+            description = "تأهّل إلى دوري النخبة التنافسي",
+            iconEmoji = "👑",
+            pointsReward = 500
         )
     )
 }

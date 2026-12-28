@@ -1,17 +1,19 @@
 package com.example.util
 
 import android.content.Context
-import android.media.AudioManager
-import android.media.ToneGenerator
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 
+/**
+ * Unified Audio + Haptic Experience Coordinator backed by SoundEffectsManager.
+ * Preserves all existing method names while adding volume, Last-Second heartbeat,
+ * Fireworks, Achievement, Victory, New Record, and Rank Promotion effects.
+ */
 class AudioHapticService(context: Context) {
 
-    @Volatile
-    private var toneGenerator: ToneGenerator? = null
+    val soundManager = SoundEffectsManager(context)
 
     private val vibrator: Vibrator? = runCatching {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -23,38 +25,50 @@ class AudioHapticService(context: Context) {
         }
     }.getOrNull()
 
-    private fun ensureToneGenerator(): ToneGenerator? {
-        val current = toneGenerator
-        if (current != null) return current
-        return synchronized(this) {
-            toneGenerator ?: runCatching {
-                ToneGenerator(AudioManager.STREAM_MUSIC, 70)
-            }.getOrNull().also { toneGenerator = it }
-        }
+    fun configureAudio(enabled: Boolean, volume: Float) {
+        soundManager.isSoundEnabled = enabled
+        soundManager.volume = volume.coerceIn(0f, 1f)
     }
 
-    private fun playTone(enabled: Boolean, toneType: Int, durationMs: Int) {
+    fun playEffect(effect: GameSoundEffect, enabled: Boolean, volume: Float = soundManager.volume) {
+        soundManager.play(effect, enabledOverride = enabled, volumeOverride = volume)
+    }
+
+    fun playCorrectSound(enabled: Boolean) = soundManager.play(GameSoundEffect.CORRECT_ANSWER, enabled)
+    fun playWrongSound(enabled: Boolean) = soundManager.play(GameSoundEffect.WRONG_ANSWER, enabled)
+    fun playLevelUpSound(enabled: Boolean) = soundManager.play(GameSoundEffect.LEVEL_UP, enabled)
+    fun playTimerWarningSound(enabled: Boolean) = soundManager.play(GameSoundEffect.COUNTDOWN_TICK, enabled)
+    fun playLastSecondHeartbeat(enabled: Boolean) = soundManager.play(GameSoundEffect.LAST_SECOND_HEARTBEAT, enabled)
+    fun playTimeUpSound(enabled: Boolean) = soundManager.play(GameSoundEffect.TIME_UP, enabled)
+    fun playCelebrationSound(enabled: Boolean) = soundManager.play(GameSoundEffect.VICTORY, enabled)
+    fun playFireworksSound(enabled: Boolean) = soundManager.play(GameSoundEffect.FIREWORKS, enabled)
+    fun playAchievementSound(enabled: Boolean) = soundManager.play(GameSoundEffect.ACHIEVEMENT_UNLOCKED, enabled)
+    fun playNewRecordSound(enabled: Boolean) = soundManager.play(GameSoundEffect.NEW_RECORD, enabled)
+    fun playRankPromotionSound(enabled: Boolean) = soundManager.play(GameSoundEffect.RANK_PROMOTION, enabled)
+    fun playButtonClick(enabled: Boolean) = soundManager.play(GameSoundEffect.BUTTON_CLICK, enabled)
+
+    fun vibrateTick(enabled: Boolean) {
         if (!enabled) return
+        val vib = vibrator ?: return
         runCatching {
-            ensureToneGenerator()?.startTone(toneType, durationMs)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vib.vibrate(VibrationEffect.createOneShot(25, VibrationEffect.DEFAULT_AMPLITUDE))
+            } else {
+                @Suppress("DEPRECATION")
+                vib.vibrate(25)
+            }
         }
     }
-
-    fun playCorrectSound(enabled: Boolean) = playTone(enabled, ToneGenerator.TONE_PROP_BEEP2, 180)
-    fun playWrongSound(enabled: Boolean) = playTone(enabled, ToneGenerator.TONE_PROP_NACK, 250)
-    fun playLevelUpSound(enabled: Boolean) = playTone(enabled, ToneGenerator.TONE_PROP_PROMPT, 300)
-    fun playTimerWarningSound(enabled: Boolean) = playTone(enabled, ToneGenerator.TONE_PROP_BEEP, 80)
-    fun playCelebrationSound(enabled: Boolean) = playTone(enabled, ToneGenerator.TONE_PROP_ACK, 400)
 
     fun vibrateSuccess(enabled: Boolean) {
         if (!enabled) return
         val vib = vibrator ?: return
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                vib.vibrate(VibrationEffect.createOneShot(80, VibrationEffect.DEFAULT_AMPLITUDE))
+                vib.vibrate(VibrationEffect.createOneShot(70, VibrationEffect.DEFAULT_AMPLITUDE))
             } else {
                 @Suppress("DEPRECATION")
-                vib.vibrate(80)
+                vib.vibrate(70)
             }
         }
     }
@@ -63,7 +77,7 @@ class AudioHapticService(context: Context) {
         if (!enabled) return
         val vib = vibrator ?: return
         runCatching {
-            val timings = longArrayOf(0, 70, 50, 90)
+            val timings = longArrayOf(0, 60, 45, 80)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 vib.vibrate(VibrationEffect.createWaveform(timings, -1))
             } else {
@@ -77,7 +91,7 @@ class AudioHapticService(context: Context) {
         if (!enabled) return
         val vib = vibrator ?: return
         runCatching {
-            val timings = longArrayOf(0, 100, 50, 100, 50, 150)
+            val timings = longArrayOf(0, 90, 45, 90, 45, 140)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 vib.vibrate(VibrationEffect.createWaveform(timings, -1))
             } else {
@@ -88,9 +102,6 @@ class AudioHapticService(context: Context) {
     }
 
     fun release() {
-        synchronized(this) {
-            runCatching { toneGenerator?.release() }
-            toneGenerator = null
-        }
+        soundManager.release()
     }
 }
