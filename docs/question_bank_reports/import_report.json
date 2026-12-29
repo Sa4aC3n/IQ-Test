@@ -4,11 +4,11 @@
   "importedFilesCount": 3,
   "coreBaseCount": 289,
   "importedRawTotal": 2500,
-  "totalAcceptedQuestions": 2711,
-  "importedAcceptedCount": 2422,
+  "totalAcceptedQuestions": 2710,
+  "importedAcceptedCount": 2421,
   "normalizedNonStringOptionsCount": 114,
   "patchedItemsCount": 9,
-  "duplicatesSkippedCount": 78,
+  "duplicatesSkippedCount": 79,
   "quarantinedForReviewCount": 0,
   "rejectedInvalidCount": 0,
   "packs": [
@@ -37,7 +37,7 @@
       "file": "pack_iq_1000.json",
       "source": "iq-quiz-1000.json",
       "audience": "general",
-      "count": 999,
+      "count": 998,
       "categories": [
         "intelligence",
         "math"
@@ -72,7 +72,7 @@
     }
   ],
   "categoryDistribution": {
-    "math": 427,
+    "math": 426,
     "general": 240,
     "intelligence": 922,
     "religion": 709,
@@ -83,7 +83,7 @@
     "arabic_lang": 103
   },
   "difficultyDistribution": {
-    "easy": 856,
+    "easy": 855,
     "medium": 823,
     "hard": 537,
     "genius": 495
@@ -717,6 +717,13 @@
       "duplicateOf": "pack_religious_500:L02Q18",
       "type": "duplicate_text",
       "question": "كم عدد أبواب الجنة؟"
+    },
+    {
+      "source": "iq-quiz-1000.json",
+      "id": "IQ-L03-48",
+      "duplicateOf": "pack_iq_1000:IQ2-L02-46",
+      "type": "duplicate_punctuation_variant",
+      "question": "سعر سلعة 200 جنيه، وعليها خصم 25%. كم سعرها بعد الخصم؟"
     }
   ]
 }

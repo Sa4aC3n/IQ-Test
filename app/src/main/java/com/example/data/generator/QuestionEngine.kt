@@ -12,7 +12,18 @@ import kotlin.random.Random
 object QuestionEngine {
 
     fun computeQuestionSignature(questionText: String): String {
-        val normalized = questionText.trim().replace("\\s+".toRegex(), " ")
+        // Symbol-safe Arabic normalization: catches diacritics, alef/taa/yaa, %/٪ & punctuation variants
+        // while preserving mathematical operators (+ - × ÷ =) and geometric/arrow pattern symbols.
+        val normalized = questionText
+            .replace("[\\u064B-\\u065F\\u0670\\u0640]".toRegex(), "")
+            .replace("[أإآ]".toRegex(), "ا")
+            .replace("ة", "ه")
+            .replace("ى", "ي")
+            .replace("٪", "%")
+            .replace("[؟?،,؛;:.!«»\"'()\\[\\]{}…]".toRegex(), " ")
+            .trim()
+            .replace("\\s+".toRegex(), " ")
+            .lowercase(Locale.ROOT)
         val md = MessageDigest.getInstance("MD5")
         val digest = md.digest(normalized.toByteArray(Charsets.UTF_8))
         return digest.joinToString("") { "%02x".format(it) }

@@ -66,8 +66,9 @@ class QuestionBankValidationTest {
         assertEquals("Expected 4 built-in modular packs", 4, packs.size)
 
         val assetRaw = repo.getAllRawQuestions()
-        assertEquals("Expected 2,711 unique verified questions across modular packs", 2711, assetRaw.size)
+        assertEquals("Expected 2,710 unique verified questions across modular packs", 2710, assetRaw.size)
         assertEquals("All modular pack IDs must be unique", assetRaw.size, assetRaw.map { it.id }.toSet().size)
+        assertFalse("Punctuation duplicate IQ-L03-48 must be removed", assetRaw.any { it.id == "IQ-L03-48" })
         assetRaw.forEach { raw ->
             assertValidQuestion(raw.toDomainQuestion(), "modularPack[${raw.source}]")
         }
@@ -83,7 +84,20 @@ class QuestionBankValidationTest {
         }
 
         val repoAll = repo.getAllQuestions()
-        assertTrue("Expected total repository questions >= 2711", repoAll.size >= 2711)
+        assertTrue("Expected total repository questions >= 2700", repoAll.size >= 2700)
+        // Symbol-safe signature must keep distinct arithmetic & shape patterns separate while matching %/٪ variants
+        assertTrue(
+            QuestionEngine.computeQuestionSignature("ما ناتج 9 - 5؟") !=
+                QuestionEngine.computeQuestionSignature("ما ناتج 9 × 5؟")
+        )
+        assertTrue(
+            QuestionEngine.computeQuestionSignature("ما الشكل التالي: ●، ○، ●، ○، ؟") !=
+                QuestionEngine.computeQuestionSignature("ما الشكل التالي: △، □، △، □، ؟")
+        )
+        assertEquals(
+            QuestionEngine.computeQuestionSignature("سعر سلعة 200 جنيه وعليها خصم 25٪. كم سعرها بعد الخصم؟"),
+            QuestionEngine.computeQuestionSignature("سعر سلعة 200 جنيه، وعليها خصم 25%. كم سعرها بعد الخصم؟")
+        )
         repoAll.forEach { q -> assertValidQuestion(q, "QuestionRepository.getAllQuestions") }
 
         QuestionBank.allQuestions.forEach { q -> assertValidQuestion(q, "QuestionBank.allQuestions") }

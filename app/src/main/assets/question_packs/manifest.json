@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "appName": "اختبر ذكاءك",
-  "totalQuestions": 2711,
+  "totalQuestions": 2710,
   "packs": [
     {
       "packId": "pack_core_official",
@@ -28,7 +28,7 @@
       "file": "pack_iq_1000.json",
       "source": "iq-quiz-1000.json",
       "audience": "general",
-      "count": 999,
+      "count": 998,
       "categories": [
         "intelligence",
         "math"
