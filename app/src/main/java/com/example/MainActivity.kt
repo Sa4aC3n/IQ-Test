@@ -28,11 +28,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import com.example.data.repository.AppRepository
+import com.example.domain.engine.ProgressionEngine
 import com.example.domain.model.QuizCategory
 import com.example.ui.MainViewModel
 import com.example.ui.ScreenDestination
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.LevelsScreen
 import com.example.ui.screens.QuizScreen
 import com.example.ui.screens.RegistrationScreen
 import com.example.ui.screens.ResultScreen
@@ -56,12 +58,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onPause() {
+        super.onPause()
+        // Immediately pause thinking loop audio and freeze active timed quiz when app leaves foreground
+        mainViewModel.onAppBackgrounded()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        mainViewModel.onAppForegrounded()
+    }
+
     override fun onStop() {
         super.onStop()
-        // Automatically pause active timed quiz on backgrounding so the user never loses unfair seconds
-        if (mainViewModel.currentScreen.value is ScreenDestination.Quiz) {
-            mainViewModel.pauseQuiz()
-        }
+        mainViewModel.onAppBackgrounded()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -86,6 +96,8 @@ class MainActivity : ComponentActivity() {
             val hasSavedSession by mainViewModel.hasSavedSession.collectAsState()
             val todayMissions by mainViewModel.todayMissions.collectAsState()
             val hallOfFame by mainViewModel.hallOfFame.collectAsState()
+            val levelProgressList by mainViewModel.levelProgressList.collectAsState()
+            val isThinkingLoopPlaying by mainViewModel.isThinkingLoopPlaying.collectAsState()
             val categoryCounts by mainViewModel.categoryQuestionCounts.collectAsState()
             val packSummaries by mainViewModel.packSummaries.collectAsState()
             val notificationTriggerCount by dailyNotificationTrigger.collectAsState()
@@ -187,6 +199,7 @@ class MainActivity : ComponentActivity() {
             }
 
             val shouldInterceptBack = currentScreen is ScreenDestination.ProfileEdit ||
+                currentScreen is ScreenDestination.Levels ||
                 currentScreen is ScreenDestination.Settings ||
                 currentScreen is ScreenDestination.Rewards ||
                 currentScreen is ScreenDestination.History ||
@@ -258,10 +271,19 @@ class MainActivity : ComponentActivity() {
                                     lastQuiz = quizHistory.firstOrNull(),
                                     historyList = quizHistory,
                                     todayMissions = todayMissions,
+                                    levelProgressList = levelProgressList,
                                     categoryCounts = categoryCounts,
                                     currentScreen = currentScreen,
                                     onStartQuiz = { category, isDaily ->
                                         mainViewModel.startQuiz(category, isDaily)
+                                    },
+                                    onOpenLevelsMap = {
+                                        mainViewModel.playButtonClickSound()
+                                        mainViewModel.navigateTo(ScreenDestination.Levels)
+                                    },
+                                    onStartCurrentLevel = {
+                                        mainViewModel.playButtonClickSound()
+                                        mainViewModel.startCurrentCampaignLevel()
                                     },
                                     onStartPracticeQuiz = {
                                         mainViewModel.startQuiz(QuizCategory.COMPREHENSIVE, isDailyChallenge = false, isPracticeMode = true)
@@ -289,6 +311,28 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
 
+                            is ScreenDestination.Levels -> {
+                                LevelsScreen(
+                                    levelProgressList = levelProgressList,
+                                    onSelectLevel = { levelNumber ->
+                                        mainViewModel.playButtonClickSound()
+                                        mainViewModel.startCampaignLevel(levelNumber) { lockedMsg ->
+                                            Toast.makeText(this@MainActivity, lockedMsg, Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
+                                    onLockedLevelClick = { spec ->
+                                        val prev = ProgressionEngine.getCampaignLevel(spec.levelNumber - 1)
+                                        val req = prev?.passThresholdPct ?: 60
+                                        Toast.makeText(
+                                            this@MainActivity,
+                                            "🔒 هذا المستوى مقفل — أكمل المستوى ${spec.levelNumber - 1} بنسبة $req٪ على الأقل لفتحه.",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    },
+                                    onBack = { mainViewModel.navigateTo(ScreenDestination.Home) }
+                                )
+                            }
+
                             is ScreenDestination.Quiz -> {
                                 QuizScreen(
                                     quizState = quizState,
@@ -310,28 +354,15 @@ class MainActivity : ComponentActivity() {
                                     quizState = quizState,
                                     userProfile = userProfile,
                                     remainingMistakesCount = mistakes.size,
-                                    onPlayAgain = {
-                                        when {
-                                            quizState.isBlitzMode -> mainViewModel.startBlitzQuiz()
-                                            quizState.isBossBattle -> mainViewModel.startBossBattleQuiz()
-                                            quizState.isTimeWarpMode -> mainViewModel.startTimeWarpQuiz()
-                                            quizState.challengeCode.isNotBlank() -> mainViewModel.startFriendSeedChallenge(null)
-                                            quizState.isPracticeMode -> mainViewModel.startQuiz(
-                                                category = quizState.category,
-                                                isDailyChallenge = false,
-                                                isPracticeMode = true
-                                            )
-                                            quizState.isMistakesReview && mistakes.isNotEmpty() -> mainViewModel.startMistakesReviewQuiz()
-                                            quizState.isFavoritesReview && favoriteQuestionIds.isNotEmpty() -> mainViewModel.startFavoritesQuiz()
-                                            quizState.isDailyChallenge -> mainViewModel.startQuiz(
-                                                category = QuizCategory.COMPREHENSIVE,
-                                                isDailyChallenge = false
-                                            )
-                                            else -> mainViewModel.startQuiz(
-                                                category = quizState.category,
-                                                isDailyChallenge = false
-                                            )
+                                    onPlayAgain = { mainViewModel.retryCurrentQuiz() },
+                                    onNextLevel = {
+                                        mainViewModel.advanceToNextLevel { msg ->
+                                            Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
                                         }
+                                    },
+                                    onOpenLevelsMap = {
+                                        mainViewModel.playButtonClickSound()
+                                        mainViewModel.navigateTo(ScreenDestination.Levels)
                                     },
                                     onReviewMistakes = { mainViewModel.startMistakesReviewQuiz() },
                                     onRecordFriendScore = { name, code, score, acc ->
@@ -366,6 +397,7 @@ class MainActivity : ComponentActivity() {
                                     userProfile = userProfile,
                                     currentScreen = currentScreen,
                                     packSummaries = packSummaries,
+                                    isThinkingLoopPlaying = isThinkingLoopPlaying,
                                     onNavigateTab = { dest -> mainViewModel.navigateTo(dest) },
                                     onNavigateToEditProfile = { mainViewModel.navigateTo(ScreenDestination.ProfileEdit) },
                                     onUpdateSettings = { sound, vib, dark, dailyReminder ->
@@ -373,6 +405,15 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onUpdateSoundVolume = { vol ->
                                         mainViewModel.updateSoundVolume(vol)
+                                    },
+                                    onUpdateAudioPreferences = { sfx, sfxVol, music, musicVol, muted ->
+                                        mainViewModel.updateAudioPreferences(sfx, sfxVol, music, musicVol, muted)
+                                    },
+                                    onPreviewSoundEffect = { effect ->
+                                        mainViewModel.previewSoundEffect(effect)
+                                    },
+                                    onToggleThinkingLoopPreview = {
+                                        mainViewModel.toggleThinkingLoopPreview()
                                     },
                                     onUpdateThemeMode = { mode ->
                                         mainViewModel.updateThemeMode(mode)

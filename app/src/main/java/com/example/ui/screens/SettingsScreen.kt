@@ -53,7 +53,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Share
@@ -76,16 +80,22 @@ import com.example.ui.theme.SuccessGreenContainerDark
 import com.example.data.local.UserProfileEntity
 import com.example.domain.model.AgeGroupTier
 import com.example.ui.ScreenDestination
+import com.example.util.GameSoundEffect
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     userProfile: UserProfileEntity?,
     currentScreen: ScreenDestination,
     packSummaries: List<QuestionPackInfo> = emptyList(),
+    isThinkingLoopPlaying: Boolean = false,
     onNavigateTab: (ScreenDestination) -> Unit,
     onNavigateToEditProfile: () -> Unit,
     onUpdateSettings: (sound: Boolean, vibration: Boolean, darkMode: Boolean, dailyReminder: Boolean) -> Unit,
     onUpdateSoundVolume: (volume: Float) -> Unit = {},
+    onUpdateAudioPreferences: (sfxEnabled: Boolean, sfxVolume: Float, musicEnabled: Boolean, musicVolume: Float, masterMuted: Boolean) -> Unit = { _, _, _, _, _ -> },
+    onPreviewSoundEffect: (GameSoundEffect) -> Unit = {},
+    onToggleThinkingLoopPreview: () -> Unit = {},
     onUpdateThemeMode: (themeMode: String) -> Unit = {},
     onSelectThemePalette: (paletteId: String) -> Unit = {},
     onTestNotification: () -> Unit = {},
@@ -633,14 +643,49 @@ fun SettingsScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "التفضيلات والتجربة",
+                        text = "المنظومة الصوتية والتجربة 🎧",
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // Sound Toggle
+                    // Master Mute Switch
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "كتم جميع الأصوات (Mute)",
+                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "إيقاف فوري للمؤثرات وموسيقى التفكير مع احترام الوضع الصامت للهاتف",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = profile.isMasterMuted,
+                            onCheckedChange = { muted ->
+                                onUpdateAudioPreferences(
+                                    profile.isSoundEnabled,
+                                    profile.soundVolume,
+                                    profile.isAmbientMusicEnabled,
+                                    profile.musicVolume,
+                                    muted
+                                )
+                            },
+                            modifier = Modifier.testTag("switch_master_mute")
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Sound Effects Toggle
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -653,23 +698,38 @@ fun SettingsScreen(
                                 tint = MaterialTheme.colorScheme.primary
                             )
                             Spacer(modifier = Modifier.size(12.dp))
-                            Text(
-                                text = "المؤثرات الصوتية",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                            Column {
+                                Text(
+                                    text = "المؤثرات الصوتية (SFX)",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "أصوات الإجابات المتنوعة، العد التنازلي، والفوز",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                         Switch(
-                            checked = profile.isSoundEnabled,
+                            checked = profile.isSoundEnabled && !profile.isMasterMuted,
+                            enabled = !profile.isMasterMuted,
                             onCheckedChange = { isChecked ->
                                 onUpdateSettings(isChecked, profile.isVibrationEnabled, profile.isDarkMode, profile.isDailyReminderEnabled)
+                                onUpdateAudioPreferences(
+                                    isChecked,
+                                    profile.soundVolume,
+                                    profile.isAmbientMusicEnabled,
+                                    profile.musicVolume,
+                                    profile.isMasterMuted
+                                )
                             },
                             modifier = Modifier.testTag("switch_sound")
                         )
                     }
 
                     // Independent Sound Effects Volume Slider
-                    if (profile.isSoundEnabled) {
+                    if (profile.isSoundEnabled && !profile.isMasterMuted) {
                         var sliderVal by remember(profile.soundVolume) { mutableStateOf(profile.soundVolume) }
                         Column(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
                             Row(
@@ -690,7 +750,16 @@ fun SettingsScreen(
                             Slider(
                                 value = sliderVal,
                                 onValueChange = { sliderVal = it },
-                                onValueChangeFinished = { onUpdateSoundVolume(sliderVal) },
+                                onValueChangeFinished = {
+                                    onUpdateSoundVolume(sliderVal)
+                                    onUpdateAudioPreferences(
+                                        profile.isSoundEnabled,
+                                        sliderVal,
+                                        profile.isAmbientMusicEnabled,
+                                        profile.musicVolume,
+                                        profile.isMasterMuted
+                                    )
+                                },
                                 valueRange = 0f..1f,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -699,7 +768,186 @@ fun SettingsScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Background Thinking/Suspense Music Toggle
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Text(text = "🎼", fontSize = 20.sp)
+                            Spacer(modifier = Modifier.size(12.dp))
+                            Column {
+                                Text(
+                                    text = "موسيقى التفكير والترقب",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "تكات ساعة هادئة وموسيقى ترقب تتوقف فور الإجابة",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Switch(
+                            checked = profile.isAmbientMusicEnabled && !profile.isMasterMuted,
+                            enabled = !profile.isMasterMuted,
+                            onCheckedChange = { musicOn ->
+                                onUpdateAudioPreferences(
+                                    profile.isSoundEnabled,
+                                    profile.soundVolume,
+                                    musicOn,
+                                    profile.musicVolume,
+                                    profile.isMasterMuted
+                                )
+                            },
+                            modifier = Modifier.testTag("switch_music")
+                        )
+                    }
+
+                    // Independent Background Music Volume Slider
+                    if (profile.isAmbientMusicEnabled && !profile.isMasterMuted) {
+                        var musicSliderVal by remember(profile.musicVolume) { mutableStateOf(profile.musicVolume) }
+                        Column(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "مستوى صوت موسيقى التفكير",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "${(musicSliderVal * 100).toInt()}٪",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Slider(
+                                value = musicSliderVal,
+                                onValueChange = { musicSliderVal = it },
+                                onValueChangeFinished = {
+                                    onUpdateAudioPreferences(
+                                        profile.isSoundEnabled,
+                                        profile.soundVolume,
+                                        profile.isAmbientMusicEnabled,
+                                        musicSliderVal,
+                                        profile.isMasterMuted
+                                    )
+                                },
+                                valueRange = 0f..1f,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("slider_music_volume")
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Interactive Audio Studio Preview Panel (Preview every bundled OGG sound!)
+                    var showSoundPreviews by remember { mutableStateOf(false) }
+                    val previewableEffects = remember {
+                        listOf(
+                            GameSoundEffect.CORRECT_ANSWER,
+                            GameSoundEffect.WRONG_ANSWER,
+                            GameSoundEffect.ANSWER_SELECT,
+                            GameSoundEffect.QUESTION_START,
+                            GameSoundEffect.QUESTION_REVEAL,
+                            GameSoundEffect.COUNTDOWN_TICK,
+                            GameSoundEffect.LAST_SECOND_HEARTBEAT,
+                            GameSoundEffect.TIME_UP,
+                            GameSoundEffect.DRUM_ROLL,
+                            GameSoundEffect.LEVEL_COMPLETE,
+                            GameSoundEffect.VICTORY,
+                            GameSoundEffect.ACHIEVEMENT_UNLOCKED,
+                            GameSoundEffect.BUTTON_CLICK,
+                            GameSoundEffect.GAME_OVER
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { showSoundPreviews = !showSoundPreviews }
+                                .padding(vertical = 2.dp)
+                                .testTag("toggle_sound_previews"),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "🎛️ استوديو معاينة المؤثرات الصوتية (OGG محلي)",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Icon(
+                                imageVector = if (showSoundPreviews) AppIcons.ExpandLess else AppIcons.ExpandMore,
+                                contentDescription = if (showSoundPreviews) "إخفاء" else "عرض",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+
+                        if (showSoundPreviews) {
+                            Text(
+                                text = "اضغط على أي مؤثر لتجربته فوراً (الإجابة الصحيحة والخاطئة والفوز تتغير عشوائياً كل مرة):",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
+                            // Thinking Loop Preview Toggle
+                            OutlinedButton(
+                                onClick = onToggleThinkingLoopPreview,
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("preview_sfx_thinking_loop")
+                            ) {
+                                Text(
+                                    text = if (isThinkingLoopPlaying) "⏹️ إيقاف معاينة موسيقى التفكير والترقب"
+                                    else "▶️ معاينة موسيقى التفكير والترقب (Loop)",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                                )
+                            }
+
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                previewableEffects.forEach { effect ->
+                                    OutlinedButton(
+                                        onClick = { onPreviewSoundEffect(effect) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        modifier = Modifier
+                                            .height(34.dp)
+                                            .testTag("preview_sfx_${effect.name.lowercase()}")
+                                    ) {
+                                        Text(
+                                            text = "${effect.emoji} ${effect.titleAr}",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
 
                     // Vibration Toggle
                     Row(

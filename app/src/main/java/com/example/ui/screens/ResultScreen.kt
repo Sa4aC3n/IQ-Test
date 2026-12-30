@@ -23,8 +23,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -57,6 +60,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.local.UserProfileEntity
 import com.example.domain.engine.ProgressionEngine
 import com.example.domain.model.QuizEvaluation
+import com.example.domain.model.QuizGameMode
 import com.example.ui.QuizSessionState
 import com.example.ui.components.FireworksOverlay
 import com.example.ui.components.StatBadge
@@ -79,6 +83,8 @@ fun ResultScreen(
     userProfile: UserProfileEntity? = null,
     remainingMistakesCount: Int = 0,
     onPlayAgain: () -> Unit,
+    onNextLevel: (() -> Unit)? = null,
+    onOpenLevelsMap: (() -> Unit)? = null,
     onReviewMistakes: (() -> Unit)? = null,
     onRecordFriendScore: ((friendName: String, code: String, score: Int, accuracyPct: Int) -> Unit)? = null,
     onGoHome: () -> Unit
@@ -95,11 +101,26 @@ fun ResultScreen(
     val xpGained = if (quizState.finalXpEarned > 0) quizState.finalXpEarned else quizState.sessionXpAccumulated
 
     val evaluation = quizState.evaluation ?: QuizEvaluation.calculate(correctCount, totalQuestions)
+    val levelOutcome = quizState.levelOutcome
     var showReviewList by remember { mutableStateOf(false) }
     var showFriendCompareDialog by remember { mutableStateOf(false) }
     var friendName by remember { mutableStateOf("") }
     var friendScoreStr by remember { mutableStateOf("") }
     var friendAccStr by remember { mutableStateOf("") }
+    var navActionConsumed by remember(
+        quizState.activeLevelNumber,
+        quizState.categoryStageNumber,
+        quizState.isQuizFinished,
+        quizState.totalScoreAccumulated
+    ) { mutableStateOf(false) }
+
+    val canAdvanceToNextLevel = onNextLevel != null && when {
+        levelOutcome != null -> levelOutcome.nextLevelNumber != null && (levelOutcome.passed || levelOutcome.nextLevelIsUnlocked)
+        quizState.activeLevelNumber == null && quizState.gameMode == QuizGameMode.STANDARD -> evaluation.percentage >= 60
+        else -> false
+    }
+
+    val earnedStarsDisplay = levelOutcome?.starsEarned ?: ProgressionEngine.calculateLevelStars(evaluation.percentage, 60)
 
     val levelStatus = remember(userProfile) {
         val p = userProfile
@@ -111,7 +132,8 @@ fun ResultScreen(
         )
     }
 
-    val shouldCelebrate = evaluation.percentage >= 75 || quizState.isNewRecord || quizState.bossDefeated || quizState.leveledUpTo != null
+    val shouldCelebrate = (levelOutcome == null || levelOutcome.passed) &&
+        (evaluation.percentage >= 75 || quizState.isNewRecord || quizState.bossDefeated || quizState.leveledUpTo != null || levelOutcome?.passed == true)
 
     val categoryBreakdown = remember(quizState.results) {
         quizState.results
@@ -196,6 +218,86 @@ fun ResultScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(modifier = Modifier.height(10.dp))
+
+            // Completed Level / Stage Banner & 3-Star Progression Feedback
+            if (levelOutcome != null || quizState.levelTitleAr.isNotBlank()) {
+                val lvlTitle = levelOutcome?.let { "المستوى ${it.levelNumber}: ${it.levelTitleAr}" }
+                    ?: quizState.levelTitleAr
+                val isPassed = levelOutcome?.passed ?: (evaluation.percentage >= 60)
+
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (isPassed) successBg.copy(alpha = 0.72f)
+                        else MaterialTheme.colorScheme.surfaceVariant
+                    ),
+                    border = BorderStroke(
+                        1.4.dp,
+                        if (isPassed) SuccessGreen.copy(alpha = 0.7f)
+                        else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp)
+                        .testTag("level_outcome_card")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = lvlTitle,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
+                            color = if (isPassed) successText else MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            for (star in 1..3) {
+                                Icon(
+                                    imageVector = Icons.Default.Star,
+                                    contentDescription = null,
+                                    tint = if (star <= earnedStarsDisplay) GoldYellow
+                                    else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                                    modifier = Modifier.size(28.dp)
+                                )
+                            }
+                        }
+                        val statusBannerText = when {
+                            levelOutcome != null && levelOutcome.passed && levelOutcome.isFinalLevel ->
+                                "👑 تهانينا الأسطورية! أتممت جميع مستويات رحلة الذكاء بنجاح!"
+                            levelOutcome != null && levelOutcome.newlyUnlockedNextLevel ->
+                                "🔓 رائع! تم فتح المستوى ${levelOutcome.nextLevelNumber}: ${levelOutcome.nextLevelTitleAr}"
+                            levelOutcome != null && levelOutcome.passed && levelOutcome.nextLevelNumber != null ->
+                                "✅ اجتزت المستوى بنجاح! جاهز للانتقال إلى المستوى ${levelOutcome.nextLevelNumber}"
+                            levelOutcome != null && !levelOutcome.passed ->
+                                "🔒 تحتاج ${levelOutcome.passThresholdPct}٪ على الأقل لفتح المستوى التالي (حققت ${levelOutcome.percentage}٪)"
+                            isPassed ->
+                                "✅ أحسنت! جاهز للانتقال إلى المرحلة ${quizState.categoryStageNumber + 1}"
+                            else ->
+                                "💪 حقّق 60٪ على الأقل للانتقال للمرحلة الأعلى"
+                        }
+                        Text(
+                            text = statusBannerText,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = if (isPassed) successText else MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                        if (levelOutcome != null && levelOutcome.firstClearBonusXp > 0) {
+                            Text(
+                                text = "🎁 مكافأة أول إنجاز للمستوى: +${levelOutcome.firstClearBonusXp} XP",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                                color = if (isDark) Color(0xFFFDE68A) else Color(0xFFB45309)
+                            )
+                        }
+                    }
+                }
+            }
 
             // Victory / Boss / New Record Top Badges
             if (quizState.isBossBattle) {
@@ -763,30 +865,109 @@ fun ResultScreen(
 
             // Primary Action Buttons
             val replayLabel = when {
+                quizState.activeLevelNumber != null -> "إعادة المحاولة 🔄"
                 quizState.isBlitzMode -> "ومضة فائقة جديدة ⚡"
                 quizState.isBossBattle -> "معركة زعيم جديدة 🐉"
                 quizState.isTimeWarpMode -> "جولة تقلّص زمن جديدة ⏳"
                 quizState.isPracticeMode -> "جلسة تدريب جديدة 🧘"
                 quizState.isMistakesReview && remainingMistakesCount > 0 -> "مراجعة الأخطاء المتبقية 🎯"
                 quizState.isDailyChallenge -> "تدريب شامل إضافي ✨"
-                else -> "إعادة التحدي 🔄"
+                else -> "إعادة المحاولة 🔄"
             }
 
-            Button(
-                onClick = onPlayAgain,
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-                    .testTag("play_again_button")
-            ) {
-                Icon(AppIcons.Replay, contentDescription = null)
-                Spacer(modifier = Modifier.size(8.dp))
-                Text(replayLabel, fontWeight = FontWeight.Bold)
+            val nextAction = onNextLevel
+            if (canAdvanceToNextLevel && nextAction != null) {
+                val nextButtonText = when {
+                    levelOutcome?.nextLevelNumber != null ->
+                        "انتقل إلى المستوى التالي (المستوى ${levelOutcome.nextLevelNumber})"
+                    else ->
+                        "انتقل إلى المستوى التالي (المرحلة ${quizState.categoryStageNumber + 1})"
+                }
+                Button(
+                    onClick = {
+                        if (!navActionConsumed) {
+                            navActionConsumed = true
+                            nextAction()
+                        }
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = SuccessGreen,
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .testTag("next_level_button")
+                ) {
+                    Icon(Icons.Default.PlayArrow, contentDescription = null)
+                    Spacer(modifier = Modifier.size(6.dp))
+                    Text(
+                        text = nextButtonText,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                OutlinedButton(
+                    onClick = {
+                        if (!navActionConsumed) {
+                            navActionConsumed = true
+                            onPlayAgain()
+                        }
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .testTag("play_again_button")
+                ) {
+                    Icon(AppIcons.Replay, contentDescription = null)
+                    Spacer(modifier = Modifier.size(8.dp))
+                    Text(replayLabel, fontWeight = FontWeight.Bold)
+                }
+            } else {
+                Button(
+                    onClick = {
+                        if (!navActionConsumed) {
+                            navActionConsumed = true
+                            onPlayAgain()
+                        }
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp)
+                        .testTag("play_again_button")
+                ) {
+                    Icon(AppIcons.Replay, contentDescription = null)
+                    Spacer(modifier = Modifier.size(8.dp))
+                    Text(replayLabel, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            if (quizState.activeLevelNumber != null && onOpenLevelsMap != null) {
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = {
+                        if (!navActionConsumed) {
+                            navActionConsumed = true
+                            onOpenLevelsMap()
+                        }
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .testTag("open_levels_map_button")
+                ) {
+                    Text("🗺️ عرض خريطة المستويات", fontWeight = FontWeight.Bold)
+                }
             }
 
             if (remainingMistakesCount > 0 && !quizState.isMistakesReview && onReviewMistakes != null) {
@@ -846,7 +1027,12 @@ fun ResultScreen(
                 }
 
                 OutlinedButton(
-                    onClick = onGoHome,
+                    onClick = {
+                        if (!navActionConsumed) {
+                            navActionConsumed = true
+                            onGoHome()
+                        }
+                    },
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .weight(1f)
@@ -855,7 +1041,7 @@ fun ResultScreen(
                 ) {
                     Icon(Icons.Default.Home, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.size(6.dp))
-                    Text("الرئيسية", fontWeight = FontWeight.Bold)
+                    Text("العودة إلى الرئيسية", fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
 

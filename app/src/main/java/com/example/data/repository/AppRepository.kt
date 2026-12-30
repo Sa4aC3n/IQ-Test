@@ -8,6 +8,7 @@ import com.example.data.local.ChallengeHistoryEntity
 import com.example.data.local.DailyMissionEntity
 import com.example.data.local.FavoriteQuestionEntity
 import com.example.data.local.HallOfFameEntity
+import com.example.data.local.LevelProgressEntity
 import com.example.data.local.MistakeEntity
 import com.example.data.local.QuizHistoryEntity
 import com.example.data.local.SavedQuizSessionEntity
@@ -15,6 +16,7 @@ import com.example.data.local.UserProfileEntity
 import com.example.domain.engine.ProgressionEngine
 import com.example.domain.model.AgeGroupTier
 import com.example.domain.model.LeagueTier
+import com.example.domain.model.LevelCompletionOutcome
 import com.example.domain.model.Question
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -45,7 +47,7 @@ class AppRepository private constructor(context: Context) {
         AppDatabase::class.java,
         "ekhtabir_zakaak_db"
     )
-        .addMigrations(AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7)
+        .addMigrations(AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8)
         .build()
 
     private val userProfileDao = db.userProfileDao()
@@ -58,6 +60,7 @@ class AppRepository private constructor(context: Context) {
     private val savedSessionDao = db.savedSessionDao()
     private val dailyMissionDao = db.dailyMissionDao()
     private val hallOfFameDao = db.hallOfFameDao()
+    private val levelProgressDao = db.levelProgressDao()
 
     val userProfileFlow: Flow<UserProfileEntity?> = userProfileDao.getUserProfile()
     val quizHistoryFlow: Flow<List<QuizHistoryEntity>> = quizHistoryDao.getAllHistory()
@@ -67,6 +70,7 @@ class AppRepository private constructor(context: Context) {
     val favoritesFlow: Flow<List<FavoriteQuestionEntity>> = favoriteQuestionDao.getAllFavorites()
     val savedSessionFlow: Flow<SavedQuizSessionEntity?> = savedSessionDao.observeSavedSession()
     val hallOfFameFlow: Flow<List<HallOfFameEntity>> = hallOfFameDao.observeEntries()
+    val levelProgressFlow: Flow<List<LevelProgressEntity>> = levelProgressDao.observeAllLevels()
 
     fun todayMissionsFlow(dateKey: String = getTodayDateString()): Flow<List<DailyMissionEntity>> =
         dailyMissionDao.observeMissionsForDate(dateKey)
@@ -74,6 +78,133 @@ class AppRepository private constructor(context: Context) {
     suspend fun initDefaultDataIfNeeded() = withContext(Dispatchers.IO) {
         achievementDao.insertDefaultAchievements(QuestionBank.defaultAchievements)
         ensureTodayMissionsSeeded()
+        ensureLevelsSeeded()
+    }
+
+    suspend fun ensureLevelsSeeded() = withContext(Dispatchers.IO) {
+        val defaults = ProgressionEngine.campaignLevels.map { spec ->
+            LevelProgressEntity(
+                levelNumber = spec.levelNumber,
+                isUnlocked = (spec.levelNumber == 1)
+            )
+        }
+        levelProgressDao.insertIgnoreLevels(defaults)
+        // Guarantee Level 1 is always unlocked even if corrupted
+        val lvl1 = levelProgressDao.getLevelDirect(1)
+        if (lvl1 != null && !lvl1.isUnlocked) {
+            levelProgressDao.upsertLevel(lvl1.copy(isUnlocked = true))
+        }
+    }
+
+    suspend fun getAllLevelProgress(): List<LevelProgressEntity> = withContext(Dispatchers.IO) {
+        ensureLevelsSeeded()
+        levelProgressDao.getAllLevelsDirect()
+    }
+
+    suspend fun getLevelProgress(levelNumber: Int): LevelProgressEntity? = withContext(Dispatchers.IO) {
+        ensureLevelsSeeded()
+        levelProgressDao.getLevelDirect(levelNumber)
+    }
+
+    suspend fun isLevelUnlocked(levelNumber: Int): Boolean = withContext(Dispatchers.IO) {
+        if (levelNumber == 1) return@withContext true
+        ensureLevelsSeeded()
+        levelProgressDao.getLevelDirect(levelNumber)?.isUnlocked == true
+    }
+
+    suspend fun getNextPlayableLevelNumber(): Int = withContext(Dispatchers.IO) {
+        ensureLevelsSeeded()
+        val all = levelProgressDao.getAllLevelsDirect()
+        val firstIncompleteUnlocked = all.firstOrNull { it.isUnlocked && !it.isCompleted }
+        firstIncompleteUnlocked?.levelNumber
+            ?: all.lastOrNull { it.isUnlocked }?.levelNumber
+            ?: 1
+    }
+
+    /**
+     * Atomically records a campaign level attempt, updates stars/best accuracy/best score,
+     * awards first-clear XP bonus strictly once, and unlocks levelNumber + 1 upon passing.
+     */
+    suspend fun recordLevelCompletion(
+        levelNumber: Int,
+        correctCount: Int,
+        totalQuestions: Int,
+        scoreEarned: Int
+    ): LevelCompletionOutcome? = withContext(Dispatchers.IO) {
+        val spec = ProgressionEngine.getCampaignLevel(levelNumber) ?: return@withContext null
+        ensureLevelsSeeded()
+
+        val percentage = if (totalQuestions > 0) {
+            ((correctCount.toDouble() / totalQuestions.toDouble()) * 100.0).toInt().coerceIn(0, 100)
+        } else 0
+        val passed = ProgressionEngine.isLevelPassed(percentage, spec.passThresholdPct)
+        val starsEarned = ProgressionEngine.calculateLevelStars(percentage, spec.passThresholdPct)
+
+        val existing = levelProgressDao.getLevelDirect(levelNumber)
+            ?: LevelProgressEntity(levelNumber = levelNumber, isUnlocked = (levelNumber == 1))
+
+        val shouldGrantFirstClearBonus = passed && !existing.completionRewardClaimed
+        val grantedBonusXp = if (shouldGrantFirstClearBonus) spec.firstClearXpBonus else 0
+
+        val updatedCurrent = existing.copy(
+            isUnlocked = true,
+            isCompleted = existing.isCompleted || passed,
+            starsEarned = maxOf(existing.starsEarned, starsEarned),
+            bestPercentage = maxOf(existing.bestPercentage, percentage),
+            bestScore = maxOf(existing.bestScore, scoreEarned),
+            attemptsCount = existing.attemptsCount + 1,
+            completionRewardClaimed = existing.completionRewardClaimed || shouldGrantFirstClearBonus,
+            completedAt = if (passed && existing.completedAt == 0L) System.currentTimeMillis() else existing.completedAt
+        )
+        levelProgressDao.upsertLevel(updatedCurrent)
+
+        if (grantedBonusXp > 0) {
+            val profile = userProfileDao.getUserProfileDirect()
+            if (profile != null) {
+                val newXp = profile.xp + grantedBonusXp
+                val newPts = profile.totalPoints + grantedBonusXp
+                val newLvl = ProgressionEngine.computeLevelStatus(
+                    xp = newXp,
+                    totalCorrect = profile.correctAnswersCount,
+                    totalAnswered = profile.totalQuestionsAnswered,
+                    quizzesCompleted = profile.quizzesCompleted
+                ).current.level
+                userProfileDao.insertOrUpdateProfile(
+                    profile.copy(xp = newXp, totalPoints = newPts, userLevel = newLvl)
+                )
+            }
+        }
+
+        val nextSpec = ProgressionEngine.getNextCampaignLevel(levelNumber)
+        var newlyUnlockedNext = false
+        var nextIsUnlocked = false
+
+        if (nextSpec != null) {
+            val nextExisting = levelProgressDao.getLevelDirect(nextSpec.levelNumber)
+                ?: LevelProgressEntity(levelNumber = nextSpec.levelNumber, isUnlocked = false)
+            if (passed && !nextExisting.isUnlocked) {
+                levelProgressDao.upsertLevel(nextExisting.copy(isUnlocked = true))
+                newlyUnlockedNext = true
+                nextIsUnlocked = true
+            } else {
+                nextIsUnlocked = nextExisting.isUnlocked
+            }
+        }
+
+        LevelCompletionOutcome(
+            levelNumber = spec.levelNumber,
+            levelTitleAr = spec.titleAr,
+            passed = passed,
+            starsEarned = starsEarned,
+            percentage = percentage,
+            passThresholdPct = spec.passThresholdPct,
+            nextLevelNumber = nextSpec?.levelNumber,
+            nextLevelTitleAr = nextSpec?.titleAr,
+            newlyUnlockedNextLevel = newlyUnlockedNext,
+            nextLevelIsUnlocked = nextIsUnlocked,
+            firstClearBonusXp = grantedBonusXp,
+            isFinalLevel = nextSpec == null
+        )
     }
 
     suspend fun ensureTodayMissionsSeeded(dateKey: String = getTodayDateString()) = withContext(Dispatchers.IO) {
@@ -208,6 +339,22 @@ class AppRepository private constructor(context: Context) {
 
     suspend fun updateSoundVolume(volume: Float) = withContext(Dispatchers.IO) {
         userProfileDao.updateSoundVolumeColumn(volume.coerceIn(0f, 1f))
+    }
+
+    suspend fun updateAudioPreferences(
+        sfxEnabled: Boolean,
+        sfxVolume: Float,
+        musicEnabled: Boolean,
+        musicVolume: Float,
+        masterMuted: Boolean
+    ) = withContext(Dispatchers.IO) {
+        userProfileDao.updateAudioPreferencesColumns(
+            sfxEnabled = sfxEnabled,
+            sfxVolume = sfxVolume.coerceIn(0f, 1f),
+            musicEnabled = musicEnabled,
+            musicVolume = musicVolume.coerceIn(0f, 1f),
+            masterMuted = masterMuted
+        )
     }
 
     suspend fun updateThemeMode(themeMode: String) = withContext(Dispatchers.IO) {
@@ -615,7 +762,9 @@ class AppRepository private constructor(context: Context) {
         savedSessionDao.clearSession()
         dailyMissionDao.clearMissions()
         hallOfFameDao.clearEntries()
+        levelProgressDao.clearLevels()
         ensureTodayMissionsSeeded()
+        ensureLevelsSeeded()
     }
 
     suspend fun clearAllData() = withContext(Dispatchers.IO) {
@@ -629,6 +778,7 @@ class AppRepository private constructor(context: Context) {
         savedSessionDao.clearSession()
         dailyMissionDao.clearMissions()
         hallOfFameDao.clearEntries()
+        levelProgressDao.clearLevels()
     }
 
     /**
@@ -636,7 +786,7 @@ class AppRepository private constructor(context: Context) {
      */
     suspend fun exportUserDataJson(): String = withContext(Dispatchers.IO) {
         val root = JSONObject()
-        root.put("backupSchemaVersion", 2)
+        root.put("backupSchemaVersion", 3)
         root.put("exportedAt", System.currentTimeMillis())
 
         userProfileDao.getUserProfileDirect()?.let { p ->
@@ -662,6 +812,9 @@ class AppRepository private constructor(context: Context) {
                     put("lastDailyChallengeDate", p.lastDailyChallengeDate)
                     put("isSoundEnabled", p.isSoundEnabled)
                     put("soundVolume", p.soundVolume.toDouble())
+                    put("isAmbientMusicEnabled", p.isAmbientMusicEnabled)
+                    put("musicVolume", p.musicVolume.toDouble())
+                    put("isMasterMuted", p.isMasterMuted)
                     put("isVibrationEnabled", p.isVibrationEnabled)
                     put("isDarkMode", p.isDarkMode)
                     put("isDailyReminderEnabled", p.isDailyReminderEnabled)
@@ -674,6 +827,24 @@ class AppRepository private constructor(context: Context) {
                 }
             )
         }
+
+        val levelsArr = JSONArray()
+        levelProgressDao.getAllLevelsDirect().forEach { lp ->
+            levelsArr.put(
+                JSONObject().apply {
+                    put("levelNumber", lp.levelNumber)
+                    put("isUnlocked", lp.isUnlocked)
+                    put("isCompleted", lp.isCompleted)
+                    put("starsEarned", lp.starsEarned)
+                    put("bestPercentage", lp.bestPercentage)
+                    put("bestScore", lp.bestScore)
+                    put("attemptsCount", lp.attemptsCount)
+                    put("completionRewardClaimed", lp.completionRewardClaimed)
+                    put("completedAt", lp.completedAt)
+                }
+            )
+        }
+        root.put("levelProgress", levelsArr)
 
         val histArr = JSONArray()
         quizHistoryDao.getAllHistoryDirect().forEach { h ->
@@ -754,6 +925,9 @@ class AppRepository private constructor(context: Context) {
                 lastDailyChallengeDate = pObj.optString("lastDailyChallengeDate", ""),
                 isSoundEnabled = pObj.optBoolean("isSoundEnabled", true),
                 soundVolume = pObj.optDouble("soundVolume", 0.85).toFloat().coerceIn(0f, 1f),
+                isAmbientMusicEnabled = pObj.optBoolean("isAmbientMusicEnabled", true),
+                musicVolume = pObj.optDouble("musicVolume", 0.55).toFloat().coerceIn(0f, 1f),
+                isMasterMuted = pObj.optBoolean("isMasterMuted", false),
                 isVibrationEnabled = pObj.optBoolean("isVibrationEnabled", true),
                 isDarkMode = pObj.optBoolean("isDarkMode", false),
                 isDailyReminderEnabled = pObj.optBoolean("isDailyReminderEnabled", true),
@@ -811,6 +985,30 @@ class AppRepository private constructor(context: Context) {
                         )
                     }
                 }
+            }
+            if (root.has("levelProgress")) {
+                val arr = root.getJSONArray("levelProgress")
+                levelProgressDao.clearLevels()
+                for (i in 0 until arr.length()) {
+                    val lp = arr.getJSONObject(i)
+                    val num = lp.optInt("levelNumber", 0)
+                    if (num in 1..ProgressionEngine.campaignLevels.size) {
+                        levelProgressDao.upsertLevel(
+                            LevelProgressEntity(
+                                levelNumber = num,
+                                isUnlocked = lp.optBoolean("isUnlocked", num == 1) || num == 1,
+                                isCompleted = lp.optBoolean("isCompleted", false),
+                                starsEarned = lp.optInt("starsEarned", 0).coerceIn(0, 3),
+                                bestPercentage = lp.optInt("bestPercentage", 0).coerceIn(0, 100),
+                                bestScore = lp.optInt("bestScore", 0).coerceAtLeast(0),
+                                attemptsCount = lp.optInt("attemptsCount", 0).coerceAtLeast(0),
+                                completionRewardClaimed = lp.optBoolean("completionRewardClaimed", false),
+                                completedAt = lp.optLong("completedAt", 0L)
+                            )
+                        )
+                    }
+                }
+                ensureLevelsSeeded()
             }
             true
         } catch (_: Exception) {

@@ -10,6 +10,7 @@ import com.example.data.local.ChallengeHistoryEntity
 import com.example.data.local.DailyMissionEntity
 import com.example.data.local.FavoriteQuestionEntity
 import com.example.data.local.HallOfFameEntity
+import com.example.data.local.LevelProgressEntity
 import com.example.data.local.MistakeEntity
 import com.example.data.local.QuizHistoryEntity
 import com.example.data.local.UserProfileEntity
@@ -22,6 +23,7 @@ import com.example.domain.engine.ProgressionEngine
 import com.example.domain.model.AgeGroupTier
 import com.example.domain.model.DifficultyLevel
 import com.example.domain.model.LeagueTier
+import com.example.domain.model.LevelCompletionOutcome
 import com.example.domain.model.Question
 import com.example.domain.model.QuestionAnswerResult
 import com.example.domain.model.QuizCategory
@@ -30,6 +32,8 @@ import com.example.domain.model.QuizGameMode
 import com.example.util.AudioHapticService
 import com.example.util.DailyNotificationHelper
 import com.example.util.DailyReminderScheduler
+import com.example.util.GameSoundEffect
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -41,6 +45,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.ceil
@@ -49,6 +55,7 @@ sealed interface ScreenDestination {
     data object Splash : ScreenDestination
     data object Registration : ScreenDestination
     data object Home : ScreenDestination
+    data object Levels : ScreenDestination
     data class Quiz(val category: QuizCategory, val isDailyChallenge: Boolean = false) : ScreenDestination
     data class Result(val historyId: Long = 0) : ScreenDestination
     data object Rewards : ScreenDestination
@@ -121,7 +128,12 @@ data class QuizSessionState(
     val isMistakesReview: Boolean = false,
     val cognitiveCoachAdvice: String? = null,
     val hintsRemaining: Int = 3,
-    val eliminatedOptionIndices: Set<Int> = emptySet()
+    val eliminatedOptionIndices: Set<Int> = emptySet(),
+    val activeLevelNumber: Int? = null,
+    val levelTitleAr: String = "",
+    val levelPassThresholdPct: Int = 60,
+    val levelOutcome: LevelCompletionOutcome? = null,
+    val categoryStageNumber: Int = 1
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -160,6 +172,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val hallOfFame: StateFlow<List<HallOfFameEntity>> = repository.hallOfFameFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val levelProgressList: StateFlow<List<LevelProgressEntity>> = repository.levelProgressFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val isThinkingLoopPlaying: StateFlow<Boolean> = audioHaptic.isThinkingLoopPlaying
+
     val favoriteQuestionIds: StateFlow<Set<String>> = favorites
         .map { list -> list.map { it.questionId }.toSet() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
@@ -193,15 +210,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private var timerJob: Job? = null
     private var startSessionJob: Job? = null
+    private var persistSnapshotJob: Job? = null
+    private val snapshotMutex = Mutex()
     private var timerDeadlineElapsedMs: Long = 0L
     private var pausedRemainingMs: Long = 0L
+    private val sessionFinishGuard = AtomicBoolean(false)
+    private var lastLevelLaunchMonoMs: Long = 0L
+
+    private fun monotonicNowMs(): Long = System.nanoTime() / 1_000_000L
 
     init {
         viewModelScope.launch {
             repository.initDefaultDataIfNeeded()
             val profile = repository.getUserProfile()
             if (profile != null) {
-                audioHaptic.configureAudio(profile.isSoundEnabled, profile.soundVolume)
+                audioHaptic.configureAudio(
+                    sfxEnabled = profile.isSoundEnabled,
+                    sfxVolume = profile.soundVolume,
+                    musicEnabled = profile.isAmbientMusicEnabled,
+                    musicVolume = profile.musicVolume,
+                    masterMuted = profile.isMasterMuted
+                )
             }
             if (profile?.isDailyReminderEnabled != false) {
                 DailyReminderScheduler.scheduleDailyReminder(getApplication())
@@ -210,7 +239,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             userProfile.collect { p ->
                 if (p != null) {
-                    audioHaptic.configureAudio(p.isSoundEnabled, p.soundVolume)
+                    audioHaptic.configureAudio(
+                        sfxEnabled = p.isSoundEnabled,
+                        sfxVolume = p.soundVolume,
+                        musicEnabled = p.isAmbientMusicEnabled,
+                        musicVolume = p.musicVolume,
+                        masterMuted = p.isMasterMuted
+                    )
                 }
             }
         }
@@ -227,10 +262,37 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         DailyNotificationHelper.stopPreviewSound()
     }
 
+    fun onAppBackgrounded() {
+        audioHaptic.pauseThinkingLoop()
+        if (_currentScreen.value is ScreenDestination.Quiz) {
+            pauseQuiz()
+        } else {
+            audioHaptic.stopThinkingLoop()
+        }
+    }
+
+    fun onAppForegrounded() {
+        val state = _quizState.value
+        if (_currentScreen.value is ScreenDestination.Quiz &&
+            !state.isPaused &&
+            !state.isQuizFinished &&
+            !state.isAnswerSubmitted &&
+            !state.showBossIntro &&
+            state.memoryPhase == MemoryPhase.RECALLING
+        ) {
+            audioHaptic.resumeThinkingLoop()
+        }
+    }
+
     fun navigateTo(destination: ScreenDestination) {
         if (destination !is ScreenDestination.Quiz) {
             startSessionJob?.cancel()
             timerJob?.cancel()
+            audioHaptic.stopQuestionAudio()
+        }
+        if (_currentScreen.value is ScreenDestination.Settings && destination !is ScreenDestination.Settings) {
+            audioHaptic.stopThinkingLoop()
+            DailyNotificationHelper.stopPreviewSound()
         }
         _currentScreen.value = destination
     }
@@ -241,10 +303,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 navigateTo(ScreenDestination.Settings)
                 true
             }
+            is ScreenDestination.Result -> {
+                if (_quizState.value.activeLevelNumber != null) {
+                    navigateTo(ScreenDestination.Levels)
+                } else {
+                    navigateTo(ScreenDestination.Home)
+                }
+                true
+            }
+            is ScreenDestination.Levels,
             is ScreenDestination.Settings,
             is ScreenDestination.Rewards,
-            is ScreenDestination.History,
-            is ScreenDestination.Result -> {
+            is ScreenDestination.History -> {
                 navigateTo(ScreenDestination.Home)
                 true
             }
@@ -283,10 +353,56 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateSoundVolume(volume: Float) {
         val clamped = volume.coerceIn(0f, 1f)
-        audioHaptic.configureAudio(userProfile.value?.isSoundEnabled ?: true, clamped)
+        val p = userProfile.value
+        audioHaptic.configureAudio(
+            sfxEnabled = p?.isSoundEnabled ?: true,
+            sfxVolume = clamped,
+            musicEnabled = p?.isAmbientMusicEnabled ?: true,
+            musicVolume = p?.musicVolume ?: 0.55f,
+            masterMuted = p?.isMasterMuted ?: false
+        )
         viewModelScope.launch {
             repository.updateSoundVolume(clamped)
         }
+    }
+
+    fun updateAudioPreferences(
+        sfxEnabled: Boolean,
+        sfxVolume: Float,
+        musicEnabled: Boolean,
+        musicVolume: Float,
+        masterMuted: Boolean
+    ) {
+        val safeSfx = sfxVolume.coerceIn(0f, 1f)
+        val safeMusic = musicVolume.coerceIn(0f, 1f)
+        audioHaptic.configureAudio(
+            sfxEnabled = sfxEnabled,
+            sfxVolume = safeSfx,
+            musicEnabled = musicEnabled,
+            musicVolume = safeMusic,
+            masterMuted = masterMuted
+        )
+        viewModelScope.launch {
+            repository.updateAudioPreferences(
+                sfxEnabled = sfxEnabled,
+                sfxVolume = safeSfx,
+                musicEnabled = musicEnabled,
+                musicVolume = safeMusic,
+                masterMuted = masterMuted
+            )
+        }
+    }
+
+    fun previewSoundEffect(effect: GameSoundEffect) {
+        audioHaptic.previewEffect(effect)
+    }
+
+    fun toggleThinkingLoopPreview(): Boolean {
+        return audioHaptic.toggleThinkingLoopPreview()
+    }
+
+    fun playButtonClickSound() {
+        audioHaptic.playButtonClick(userProfile.value?.isSoundEnabled ?: true)
     }
 
     fun updateThemeMode(themeMode: String) {
@@ -373,6 +489,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val state = _quizState.value
         if (state.isPaused || state.isQuizFinished || state.isAnswerSubmitted) return
         timerJob?.cancel()
+        audioHaptic.pauseThinkingLoop()
         val now = SystemClock.elapsedRealtime()
         pausedRemainingMs = if (timerDeadlineElapsedMs > now) {
             timerDeadlineElapsedMs - now
@@ -386,13 +503,197 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val state = _quizState.value
         if (!state.isPaused || state.isQuizFinished) return
         _quizState.value = state.copy(isPaused = false)
-        if (state.isAnswerSubmitted || state.isPracticeMode) return
+        if (state.isAnswerSubmitted) return
+        if (state.isPracticeMode) {
+            audioHaptic.startThinkingLoop()
+            return
+        }
 
         if (state.memoryPhase == MemoryPhase.MEMORIZING) {
             val secLeft = ceil(pausedRemainingMs / 1000.0).toInt().coerceAtLeast(1)
             startMemorizationCountdown(secLeft)
         } else {
+            audioHaptic.resumeThinkingLoop()
+            if (!audioHaptic.isThinkingLoopPlaying.value) {
+                audioHaptic.startThinkingLoop()
+            }
             startRecallTimer(pausedRemainingMs.coerceAtLeast(1000L))
+        }
+    }
+
+    // ==========================================
+    // CAMPAIGN LEVELS PROGRESSION (UNLOCKED SEQUENTIAL LEVELS 1..10)
+    // ==========================================
+
+    fun startCurrentCampaignLevel() {
+        viewModelScope.launch {
+            val nextPlayable = repository.getNextPlayableLevelNumber()
+            startCampaignLevel(nextPlayable)
+        }
+    }
+
+    fun startCampaignLevel(
+        levelNumber: Int,
+        onLocked: ((String) -> Unit)? = null
+    ) {
+        val now = monotonicNowMs()
+        if (lastLevelLaunchMonoMs > 0L && now - lastLevelLaunchMonoMs < 350L &&
+            _currentScreen.value is ScreenDestination.Quiz &&
+            _quizState.value.activeLevelNumber == levelNumber
+        ) {
+            return
+        }
+        val spec = ProgressionEngine.getCampaignLevel(levelNumber)
+        if (spec == null) {
+            onLocked?.invoke("لا يوجد مستوى بهذا الرقم.")
+            return
+        }
+
+        startSessionJob?.cancel()
+        timerJob?.cancel()
+        audioHaptic.stopQuestionAudio()
+
+        startSessionJob = viewModelScope.launch {
+            repository.ensureLevelsSeeded()
+            val unlocked = repository.isLevelUnlocked(levelNumber)
+            if (!unlocked) {
+                val prevSpec = ProgressionEngine.getCampaignLevel(levelNumber - 1)
+                val reqPct = prevSpec?.passThresholdPct ?: 60
+                onLocked?.invoke("هذا المستوى مقفل 🔒 — أكمل المستوى ${levelNumber - 1} بنسبة $reqPct٪ على الأقل لفتحه.")
+                return@launch
+            }
+
+            lastLevelLaunchMonoMs = monotonicNowMs()
+            sessionFinishGuard.set(false)
+            questionRepository.ensureLoaded()
+            val profile = userProfile.value ?: repository.getUserProfile()
+            val userAge = profile?.calculatedAge ?: 12
+            val answeredSigs = repository.getAnsweredSignatures().toMutableSet()
+            val askedIds = mutableSetOf<String>()
+            val questionsList = mutableListOf<Question>()
+
+            for (targetDiff in spec.difficultyPlan) {
+                val candidates = questionRepository.getCandidateQuestions(
+                    userAge = userAge,
+                    category = QuizCategory.COMPREHENSIVE,
+                    targetDifficulty = targetDiff,
+                    excludedIds = askedIds,
+                    excludedSignatures = answeredSigs
+                ).filter { it.type != "memory_interactive" }
+
+                val fallbackCandidates = if (candidates.isEmpty()) {
+                    questionRepository.getCandidateQuestions(
+                        userAge = userAge,
+                        category = QuizCategory.COMPREHENSIVE,
+                        targetDifficulty = targetDiff,
+                        excludedIds = askedIds,
+                        excludedSignatures = emptySet()
+                    ).filter { it.type != "memory_interactive" }
+                } else candidates
+
+                val picked = (fallbackCandidates.randomOrNull()
+                    ?: QuestionEngine.generateDynamicQuestion(QuizCategory.COMPREHENSIVE, userAge, targetDiff))
+                    .shuffledOptions()
+                questionsList.add(picked)
+                askedIds.add(picked.id)
+                answeredSigs.add(QuestionEngine.computeQuestionSignature(picked.questionText))
+            }
+
+            val firstQ = questionsList.firstOrNull() ?: QuestionBank.allQuestions.first()
+            val timeLimit = firstQ.difficulty.timeLimitSeconds
+
+            _quizState.value = QuizSessionState(
+                gameMode = QuizGameMode.LEVEL_CAMPAIGN,
+                category = QuizCategory.COMPREHENSIVE,
+                activeLevelNumber = spec.levelNumber,
+                levelTitleAr = "المستوى ${spec.levelNumber}: ${spec.titleAr}",
+                levelPassThresholdPct = spec.passThresholdPct,
+                levelOutcome = null,
+                questions = questionsList,
+                currentIndex = 0,
+                currentDifficulty = firstQ.difficulty,
+                highestDifficultyReached = firstQ.difficulty,
+                remainingTimeSeconds = timeLimit,
+                totalTimeForQuestion = timeLimit,
+                isPaused = false,
+                isAnswerSubmitted = false,
+                selectedOptionIndex = null,
+                isTimedOut = false,
+                results = emptyList(),
+                totalScoreAccumulated = 0,
+                sessionXpAccumulated = 0,
+                adaptiveMessage = "${spec.iconEmoji} المستوى ${spec.levelNumber}: ${spec.titleAr} — حقّق ${spec.passThresholdPct}٪ لفتح المستوى التالي!",
+                questionStartTimestampMs = SystemClock.elapsedRealtime(),
+                hintsRemaining = DEFAULT_HINTS_PER_SESSION
+            )
+            _currentScreen.value = ScreenDestination.Quiz(QuizCategory.COMPREHENSIVE, false)
+            persistActiveSessionSnapshot()
+            startQuestionTimer()
+        }
+    }
+
+    /**
+     * Seamlessly advances directly from ResultScreen into the next Level or Category Stage
+     * without ever bouncing back to Home. Guarded against double-taps & locked/out-of-bounds levels.
+     */
+    fun advanceToNextLevel(onUnavailable: ((String) -> Unit)? = null) {
+        val now = monotonicNowMs()
+        if (lastLevelLaunchMonoMs > 0L && now - lastLevelLaunchMonoMs < 350L) return
+        val state = _quizState.value
+        audioHaptic.playButtonClick(userProfile.value?.isSoundEnabled ?: true)
+
+        val activeLvl = state.activeLevelNumber
+        if (activeLvl != null) {
+            val nextSpec = ProgressionEngine.getNextCampaignLevel(activeLvl)
+            if (nextSpec == null) {
+                onUnavailable?.invoke("👑 أحسنت! لقد أكملت آخر مستوى متاح في رحلة المستويات.")
+                return
+            }
+            startCampaignLevel(nextSpec.levelNumber, onLocked = onUnavailable)
+            return
+        }
+
+        // Standard Category Stage progression: smoothly advance to Stage N + 1 in the same category!
+        if (state.gameMode == QuizGameMode.STANDARD) {
+            lastLevelLaunchMonoMs = now
+            startQuiz(
+                category = state.category,
+                isDailyChallenge = false,
+                isPracticeMode = false,
+                categoryStageNumber = state.categoryStageNumber + 1
+            )
+        }
+    }
+
+    fun retryCurrentQuiz() {
+        val state = _quizState.value
+        audioHaptic.playButtonClick(userProfile.value?.isSoundEnabled ?: true)
+        val activeLvl = state.activeLevelNumber
+        if (activeLvl != null) {
+            startCampaignLevel(activeLvl)
+            return
+        }
+        when {
+            state.isBlitzMode -> startBlitzQuiz()
+            state.isBossBattle -> startBossBattleQuiz()
+            state.isTimeWarpMode -> startTimeWarpQuiz()
+            state.challengeCode.isNotBlank() -> startFriendSeedChallenge(null)
+            state.isPracticeMode -> startQuiz(
+                category = state.category,
+                isDailyChallenge = false,
+                isPracticeMode = true
+            )
+            state.isMistakesReview && mistakes.value.isNotEmpty() -> startMistakesReviewQuiz()
+            state.isFavoritesReview && favoriteQuestionIds.value.isNotEmpty() -> startFavoritesQuiz()
+            state.isDailyChallenge -> startQuiz(
+                category = QuizCategory.COMPREHENSIVE,
+                isDailyChallenge = false
+            )
+            else -> startQuiz(
+                category = state.category,
+                isDailyChallenge = false,
+                categoryStageNumber = state.categoryStageNumber
+            )
         }
     }
 
@@ -403,6 +704,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun startBlitzQuiz() {
         startSessionJob?.cancel()
         timerJob?.cancel()
+        audioHaptic.stopQuestionAudio()
+        sessionFinishGuard.set(false)
         startSessionJob = viewModelScope.launch {
             questionRepository.ensureLoaded()
             val profile = userProfile.value ?: repository.getUserProfile()
@@ -470,6 +773,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun startBossBattleQuiz() {
         startSessionJob?.cancel()
         timerJob?.cancel()
+        audioHaptic.stopQuestionAudio()
+        sessionFinishGuard.set(false)
         startSessionJob = viewModelScope.launch {
             questionRepository.ensureLoaded()
             val profile = userProfile.value ?: repository.getUserProfile()
@@ -531,6 +836,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun startTimeWarpQuiz() {
         startSessionJob?.cancel()
         timerJob?.cancel()
+        audioHaptic.stopQuestionAudio()
+        sessionFinishGuard.set(false)
         startSessionJob = viewModelScope.launch {
             questionRepository.ensureLoaded()
             val profile = userProfile.value ?: repository.getUserProfile()
@@ -585,6 +892,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun startFriendSeedChallenge(rawCode: String? = null) {
         startSessionJob?.cancel()
         timerJob?.cancel()
+        audioHaptic.stopQuestionAudio()
+        sessionFinishGuard.set(false)
         startSessionJob = viewModelScope.launch {
             questionRepository.ensureLoaded()
             val code = rawCode?.let { ProgressionEngine.normalizeChallengeCode(it) }
@@ -618,19 +927,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun startQuiz(
         category: QuizCategory,
         isDailyChallenge: Boolean = false,
-        isPracticeMode: Boolean = false
+        isPracticeMode: Boolean = false,
+        categoryStageNumber: Int = 1
     ) {
         startSessionJob?.cancel()
         timerJob?.cancel()
+        audioHaptic.stopQuestionAudio()
+        sessionFinishGuard.set(false)
         startSessionJob = viewModelScope.launch {
-            startQuizInternal(category, isDailyChallenge, isPracticeMode)
+            startQuizInternal(category, isDailyChallenge, isPracticeMode, categoryStageNumber.coerceAtLeast(1))
         }
     }
 
     private suspend fun startQuizInternal(
         category: QuizCategory,
         isDailyChallenge: Boolean,
-        isPracticeMode: Boolean = false
+        isPracticeMode: Boolean = false,
+        categoryStageNumber: Int = 1
     ) {
         questionRepository.ensureLoaded()
 
@@ -645,12 +958,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val userAge = profile?.calculatedAge ?: 10
         val answeredSigs = repository.getAnsweredSignatures()
 
-        val initialDifficulty = when (AgeGroupTier.fromAge(userAge)) {
+        val baseDifficulty = when (AgeGroupTier.fromAge(userAge)) {
             AgeGroupTier.JUNIOR -> DifficultyLevel.EASY
             AgeGroupTier.YOUNG -> DifficultyLevel.EASY
             AgeGroupTier.INTERMEDIATE -> DifficultyLevel.MEDIUM
             AgeGroupTier.ADVANCED -> DifficultyLevel.MEDIUM
             AgeGroupTier.GENIUS -> DifficultyLevel.HARD
+        }
+        // Escalate difficulty smoothly when advancing across category stages (Stage 1 -> Stage 2 -> Stage 3+)
+        val initialDifficulty = when {
+            categoryStageNumber >= 4 -> DifficultyLevel.GENIUS
+            categoryStageNumber == 3 -> baseDifficulty.nextLevel().nextLevel()
+            categoryStageNumber == 2 -> baseDifficulty.nextLevel()
+            else -> baseDifficulty
         }
 
         val sessionQuestions = if (isDailyChallenge) {
@@ -705,13 +1025,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             category = category,
             isDailyChallenge = isDailyChallenge,
             isPracticeMode = isPracticeMode,
+            categoryStageNumber = categoryStageNumber,
+            levelTitleAr = if (mode == QuizGameMode.STANDARD) "${category.titleAr} — المرحلة $categoryStageNumber" else "",
             questions = sessionQuestions,
             currentIndex = 0,
             currentDifficulty = firstQuestion.difficulty,
             highestDifficultyReached = firstQuestion.difficulty,
             remainingTimeSeconds = timeLimit,
             totalTimeForQuestion = timeLimit,
-            adaptiveMessage = if (isPracticeMode) "🧘 وضع التدريب الهادئ: بلا مؤقت زمني للتركيز والتعلم العميق." else null,
+            adaptiveMessage = when {
+                isPracticeMode -> "🧘 وضع التدريب الهادئ: بلا مؤقت زمني للتركيز والتعلم العميق."
+                mode == QuizGameMode.STANDARD && categoryStageNumber > 1 ->
+                    "🚀 انتقلت إلى المرحلة $categoryStageNumber في «${category.titleAr}» بتحدٍ أعلى!"
+                else -> null
+            },
             questionStartTimestampMs = SystemClock.elapsedRealtime(),
             hintsRemaining = DEFAULT_HINTS_PER_SESSION
         )
@@ -730,6 +1057,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun startMistakesReviewQuiz() {
         startSessionJob?.cancel()
         timerJob?.cancel()
+        audioHaptic.stopQuestionAudio()
+        sessionFinishGuard.set(false)
         startSessionJob = viewModelScope.launch {
             questionRepository.ensureLoaded()
             val mistakesList: List<MistakeEntity> = repository.getMistakesList()
@@ -794,6 +1123,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun startFavoritesQuiz() {
         startSessionJob?.cancel()
         timerJob?.cancel()
+        audioHaptic.stopQuestionAudio()
+        sessionFinishGuard.set(false)
         startSessionJob = viewModelScope.launch {
             questionRepository.ensureLoaded()
             val favs = repository.getFavoritesList()
@@ -854,7 +1185,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun resumeSavedQuiz() {
         startSessionJob?.cancel()
         timerJob?.cancel()
+        audioHaptic.stopQuestionAudio()
+        sessionFinishGuard.set(false)
         startSessionJob = viewModelScope.launch {
+            persistSnapshotJob?.join()
             val json = repository.getSavedSessionJson() ?: return@launch
             val restored = deserializeSessionSnapshot(json)
             if (restored == null || restored.questions.isEmpty() || restored.currentIndex >= restored.questions.size) {
@@ -895,9 +1229,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun startQuestionTimer() {
         timerJob?.cancel()
+        audioHaptic.stopQuestionAudio()
         val state = _quizState.value
         val currentQ = state.questions.getOrNull(state.currentIndex) ?: return
         val memChallenge = currentQ.memoryChallenge
+        val soundEnabled = userProfile.value?.isSoundEnabled ?: true
+
+        audioHaptic.playQuestionStartSound(soundEnabled)
 
         if (memChallenge != null && currentQ.type == "memory_interactive") {
             val memDuration = memChallenge.displayDurationSeconds.coerceAtLeast(3)
@@ -912,6 +1250,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 memoryPhase = MemoryPhase.RECALLING,
                 questionStartTimestampMs = SystemClock.elapsedRealtime()
             )
+            if (!state.isPaused && !state.isAnswerSubmitted) {
+                audioHaptic.startThinkingLoop()
+            }
             if (!state.isPracticeMode && state.totalTimeForQuestion > 0) {
                 startRecallTimer(state.remainingTimeSeconds * 1000L)
             }
@@ -940,6 +1281,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun completeMemorizationAndStartRecall() {
         timerJob?.cancel()
+        audioHaptic.stopQuestionAudio()
         val state = _quizState.value
         val currentQ = state.questions.getOrNull(state.currentIndex) ?: return
         val timeLimit = resolveQuestionTimeLimit(state, state.currentIndex, currentQ)
@@ -950,6 +1292,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             totalTimeForQuestion = timeLimit,
             questionStartTimestampMs = SystemClock.elapsedRealtime()
         )
+        audioHaptic.playAnswerRevealSound(userProfile.value?.isSoundEnabled ?: true)
+        if (!state.isPaused && !state.isAnswerSubmitted) {
+            audioHaptic.startThinkingLoop()
+        }
         if (!state.isPracticeMode && timeLimit > 0) {
             startRecallTimer(timeLimit * 1000L)
         }
@@ -1014,6 +1360,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun handleTimeout() {
         val state = _quizState.value
         if (state.isAnswerSubmitted || state.questions.isEmpty()) return
+
+        timerJob?.cancel()
+        audioHaptic.stopQuestionAudio()
 
         val currentQ = state.questions[state.currentIndex]
         val soundEnabled = userProfile.value?.isSoundEnabled ?: true
@@ -1080,6 +1429,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (optionIndex in state.eliminatedOptionIndices) return
 
         timerJob?.cancel()
+        // Immediately stop thinking loop & countdown audio before validating and playing result audio
+        audioHaptic.stopQuestionAudio()
 
         val currentQ = state.questions[state.currentIndex]
         val isCorrect = (optionIndex == currentQ.correctIndex)
@@ -1222,12 +1573,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun nextQuestion() {
         val state = _quizState.value
+        if (state.isQuizFinished) return
+        audioHaptic.stopQuestionAudio()
         val nextIdx = state.currentIndex + 1
 
         if (nextIdx < state.questions.size) {
             val nextQ = state.questions[nextIdx]
             val timeLimit = resolveQuestionTimeLimit(state, nextIdx, nextQ)
-            val nextDiff = if (state.isBossBattle) nextQ.difficulty else state.currentDifficulty
+            val nextDiff = if (state.isBossBattle || state.activeLevelNumber != null) nextQ.difficulty else state.currentDifficulty
 
             _quizState.value = state.copy(
                 currentIndex = nextIdx,
@@ -1255,8 +1608,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun finishQuiz() {
-        timerJob?.cancel()
         val state = _quizState.value
+        // Strictly idempotent: prevent double-scoring, double-rewards, or double level unlock on rapid taps
+        if (state.isQuizFinished || !sessionFinishGuard.compareAndSet(false, true)) return
+
+        timerJob?.cancel()
+        audioHaptic.stopQuestionAudio()
+
         val totalQuestions = state.questions.size
         val correctCount = state.results.count { it.isCorrect }
         val totalScore = state.totalScoreAccumulated
@@ -1274,6 +1632,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val accuracy = if (totalQuestions > 0) (correctCount.toFloat() / totalQuestions) else 0f
 
         val coachAdvice = when {
+            state.activeLevelNumber != null && evaluation.percentage >= state.levelPassThresholdPct ->
+                "🌟 أحسنت! اجتزت ${state.levelTitleAr} بنجاح واستعد للانتقال مباشرة إلى التحدي الأعلى!"
+            state.activeLevelNumber != null ->
+                "💪 محاولة جيدة في ${state.levelTitleAr}! تحتاج ${state.levelPassThresholdPct}٪ على الأقل لفتح المستوى التالي — راجع أخطاءك وأعد المحاولة الآن."
             state.isBossBattle && bossDefeated ->
                 "🐉 انتصار ساحق في معركة العقل! أثبتّ قدرة ذهنية عالية تحت الضغط المتصاعد."
             state.isBossBattle ->
@@ -1296,9 +1658,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         viewModelScope.launch {
             repository.clearSavedSession()
+            val historyLabel = if (state.levelTitleAr.isNotBlank()) state.levelTitleAr else state.category.titleAr
             val reward = repository.recordQuizCompletionWithRewards(
-                categoryName = state.category.titleAr,
-                categoryIcon = state.category.iconEmoji,
+                categoryName = historyLabel,
+                categoryIcon = if (state.activeLevelNumber != null) {
+                    ProgressionEngine.getCampaignLevel(state.activeLevelNumber)?.iconEmoji ?: "🗺️"
+                } else state.category.iconEmoji,
                 earnedScore = totalScore,
                 totalQuestions = totalQuestions,
                 correctCount = correctCount,
@@ -1312,25 +1677,43 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 lastSecondSavesInSession = state.lastSecondSavesCount,
                 isBossBattle = state.isBossBattle,
                 bossDefeated = bossDefeated,
-                modeLabel = state.gameMode.titleAr,
+                modeLabel = if (state.activeLevelNumber != null) state.levelTitleAr else state.gameMode.titleAr,
                 challengeCode = state.challengeCode
             )
 
+            // Record Campaign Level Progression & Unlock Next Level atomically before rendering ResultScreen
+            val levelOutcome = state.activeLevelNumber?.let { lvlNum ->
+                repository.recordLevelCompletion(
+                    levelNumber = lvlNum,
+                    correctCount = correctCount,
+                    totalQuestions = totalQuestions,
+                    scoreEarned = totalScore
+                )
+            }
+
             val soundEnabled = userProfile.value?.isSoundEnabled ?: true
             when {
+                levelOutcome != null && !levelOutcome.passed -> audioHaptic.playGameOverSound(soundEnabled)
+                levelOutcome != null && (levelOutcome.isFinalLevel || levelOutcome.starsEarned == 3) ->
+                    audioHaptic.playCelebrationSound(soundEnabled)
+                levelOutcome != null && levelOutcome.passed -> audioHaptic.playLevelCompleteSound(soundEnabled)
                 reward.promotedToLeague != null -> audioHaptic.playRankPromotionSound(soundEnabled)
                 reward.leveledUpTo != null -> audioHaptic.playLevelUpSound(soundEnabled)
                 reward.isNewRecord -> audioHaptic.playNewRecordSound(soundEnabled)
                 reward.unlockedBadges.isNotEmpty() -> audioHaptic.playAchievementSound(soundEnabled)
+                evaluation.percentage < 40 -> audioHaptic.playGameOverSound(soundEnabled)
                 else -> audioHaptic.playCelebrationSound(soundEnabled)
             }
+
+            val firstClearBonus = levelOutcome?.firstClearBonusXp ?: 0
 
             _quizState.value = state.copy(
                 isQuizFinished = true,
                 bossDefeated = bossDefeated,
                 evaluation = evaluation,
-                totalScoreAccumulated = totalScore + reward.dailyBonusPoints + reward.achievementBonusPoints,
-                finalXpEarned = reward.xpEarnedTotal,
+                levelOutcome = levelOutcome,
+                totalScoreAccumulated = totalScore + reward.dailyBonusPoints + reward.achievementBonusPoints + firstClearBonus,
+                finalXpEarned = reward.xpEarnedTotal + firstClearBonus,
                 dailyBonusPoints = reward.dailyBonusPoints,
                 achievementBonusPoints = reward.achievementBonusPoints,
                 bossVictoryBonusXp = reward.bossVictoryBonusXp,
@@ -1342,19 +1725,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 unlockedBadgesInThisSession = reward.unlockedBadges,
                 cognitiveCoachAdvice = coachAdvice
             )
+            lastLevelLaunchMonoMs = 0L
             _currentScreen.value = ScreenDestination.Result()
         }
     }
 
     private fun persistActiveSessionSnapshot() {
-        val state = _quizState.value
-        if (state.isQuizFinished || state.questions.isEmpty() || state.questions.any { it.type == "memory_interactive" }) {
+        val snapshot = _quizState.value
+        if (snapshot.isQuizFinished || snapshot.questions.isEmpty() || snapshot.questions.any { it.type == "memory_interactive" }) {
             return
         }
-        viewModelScope.launch(Dispatchers.IO) {
-            runCatching {
-                val json = serializeSessionSnapshot(state)
-                repository.saveActiveSessionJson(json)
+        val serialized = runCatching { serializeSessionSnapshot(snapshot) }.getOrNull() ?: return
+        persistSnapshotJob?.cancel()
+        persistSnapshotJob = viewModelScope.launch(Dispatchers.IO) {
+            snapshotMutex.withLock {
+                if (!_quizState.value.isQuizFinished) {
+                    runCatching {
+                        repository.saveActiveSessionJson(serialized)
+                    }
+                }
             }
         }
     }
@@ -1417,6 +1806,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             put("answerStreak", state.answerStreak)
             put("maxAnswerStreak", state.maxAnswerStreak)
             put("hintsRemaining", state.hintsRemaining)
+            put("activeLevelNumber", state.activeLevelNumber ?: -1)
+            put("levelTitleAr", state.levelTitleAr)
+            put("levelPassThresholdPct", state.levelPassThresholdPct)
+            put("categoryStageNumber", state.categoryStageNumber)
             put("questions", qArr)
             put("results", rArr)
         }.toString()
@@ -1467,6 +1860,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         val sel = root.optInt("selectedOptionIndex", -1)
+        val savedLevelNum = root.optInt("activeLevelNumber", -1)
         QuizSessionState(
             gameMode = runCatching { QuizGameMode.valueOf(root.optString("gameMode", "STANDARD")) }.getOrDefault(QuizGameMode.STANDARD),
             category = runCatching { QuizCategory.valueOf(root.getString("category")) }.getOrDefault(QuizCategory.COMPREHENSIVE),
@@ -1491,7 +1885,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             sessionXpAccumulated = root.optInt("sessionXpAccumulated", 0),
             answerStreak = root.optInt("answerStreak", 0),
             maxAnswerStreak = root.optInt("maxAnswerStreak", 0),
-            hintsRemaining = root.optInt("hintsRemaining", DEFAULT_HINTS_PER_SESSION)
+            hintsRemaining = root.optInt("hintsRemaining", DEFAULT_HINTS_PER_SESSION),
+            activeLevelNumber = if (savedLevelNum > 0) savedLevelNum else null,
+            levelTitleAr = root.optString("levelTitleAr", ""),
+            levelPassThresholdPct = root.optInt("levelPassThresholdPct", 60),
+            categoryStageNumber = root.optInt("categoryStageNumber", 1).coerceAtLeast(1)
         )
     }.getOrNull()
 }

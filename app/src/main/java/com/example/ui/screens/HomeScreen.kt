@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.local.DailyMissionEntity
+import com.example.data.local.LevelProgressEntity
 import com.example.data.local.QuizHistoryEntity
 import com.example.data.local.UserProfileEntity
 import com.example.data.repository.AppRepository
@@ -88,9 +89,12 @@ fun HomeScreen(
     lastQuiz: QuizHistoryEntity? = null,
     historyList: List<QuizHistoryEntity> = emptyList(),
     todayMissions: List<DailyMissionEntity> = emptyList(),
+    levelProgressList: List<LevelProgressEntity> = emptyList(),
     categoryCounts: Map<QuizCategory, Int> = emptyMap(),
     currentScreen: ScreenDestination,
     onStartQuiz: (category: QuizCategory, isDaily: Boolean) -> Unit,
+    onOpenLevelsMap: () -> Unit = {},
+    onStartCurrentLevel: () -> Unit = {},
     onStartPracticeQuiz: () -> Unit = {},
     onStartBlitzQuiz: () -> Unit = {},
     onStartBossBattle: () -> Unit = {},
@@ -453,6 +457,130 @@ fun HomeScreen(
                                         color = MaterialTheme.colorScheme.primary
                                     )
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 1.5. Structured Campaign Levels Progression Card (رحلة المستويات 1..10)
+            item(span = { GridItemSpan(2) }) {
+                val levelsCompleted = levelProgressList.count { it.isCompleted }
+                val totalLevels = ProgressionEngine.campaignLevels.size
+                val starsEarned = levelProgressList.sumOf { it.starsEarned }
+                val nextPlayable = levelProgressList
+                    .firstOrNull { it.isUnlocked && !it.isCompleted }?.levelNumber
+                    ?: levelProgressList.lastOrNull { it.isUnlocked }?.levelNumber
+                    ?: 1
+                val nextSpec = ProgressionEngine.getCampaignLevel(nextPlayable)
+
+                Card(
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(
+                        1.4.dp,
+                        Brush.linearGradient(listOf(SuccessGreen.copy(alpha = 0.7f), ElectricBlue.copy(alpha = 0.5f)))
+                    ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("campaign_levels_home_card")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(CircleShape)
+                                        .background(SuccessGreen.copy(alpha = 0.18f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(text = nextSpec?.iconEmoji ?: "🗺️", fontSize = 22.sp)
+                                }
+                                Column {
+                                    Text(
+                                        text = "رحلة المستويات المتدرجة 🗺️",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "المستوى الحالي: $nextPlayable (${nextSpec?.titleAr ?: "المبتدئ"}) • ⭐ $starsEarned/${totalLevels * 3}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(SuccessGreen.copy(alpha = 0.18f))
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = "$levelsCompleted/$totalLevels",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                                    color = if (isDark) Color(0xFFA7F3D0) else Color(0xFF065F46)
+                                )
+                            }
+                        }
+
+                        LinearProgressIndicator(
+                            progress = { (levelsCompleted.toFloat() / totalLevels.coerceAtLeast(1)).coerceIn(0f, 1f) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(4.dp)),
+                            color = SuccessGreen,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = onStartCurrentLevel,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = SuccessGreen,
+                                    contentColor = Color.White
+                                ),
+                                modifier = Modifier
+                                    .weight(1.3f)
+                                    .height(44.dp)
+                                    .testTag("start_current_level_home_button")
+                            ) {
+                                Text(
+                                    text = "تابع المستوى $nextPlayable ▶️",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = onOpenLevelsMap,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(44.dp)
+                                    .testTag("open_levels_home_button")
+                            ) {
+                                Text(
+                                    text = "المستويات 🗺️",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                                )
                             }
                         }
                     }

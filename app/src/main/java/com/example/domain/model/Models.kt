@@ -162,6 +162,7 @@ enum class DifficultyLevel(
 
 enum class QuizGameMode(val titleAr: String, val iconEmoji: String) {
     STANDARD("اختبار قياسي", "✨"),
+    LEVEL_CAMPAIGN("رحلة المستويات", "🗺️"),
     DAILY_CHALLENGE("التحدي اليومي", "🎯"),
     PRACTICE("التدريب الهادئ", "🧘"),
     BLITZ("ومضات الاسترجاع الفائق", "⚡"),
@@ -171,6 +172,33 @@ enum class QuizGameMode(val titleAr: String, val iconEmoji: String) {
     FAVORITES_REVIEW("الأسئلة المفضلة", "⭐"),
     FRIEND_SEED("تحدي صديق مشترك", "🤝")
 }
+
+data class CampaignLevelSpec(
+    val levelNumber: Int,
+    val titleAr: String,
+    val subtitleAr: String,
+    val iconEmoji: String,
+    val questionCount: Int,
+    val difficultyPlan: List<DifficultyLevel>,
+    val passThresholdPct: Int,
+    val firstClearXpBonus: Int,
+    val accentColorHex: Long
+)
+
+data class LevelCompletionOutcome(
+    val levelNumber: Int,
+    val levelTitleAr: String,
+    val passed: Boolean,
+    val starsEarned: Int,
+    val percentage: Int,
+    val passThresholdPct: Int,
+    val nextLevelNumber: Int?,
+    val nextLevelTitleAr: String?,
+    val newlyUnlockedNextLevel: Boolean,
+    val nextLevelIsUnlocked: Boolean,
+    val firstClearBonusXp: Int,
+    val isFinalLevel: Boolean
+)
 
 enum class AchievementRarity(
     val titleAr: String,

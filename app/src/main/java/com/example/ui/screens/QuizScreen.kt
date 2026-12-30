@@ -321,7 +321,11 @@ fun QuizScreen(
                                 }
                             }
                             Text(
-                                text = "${quizState.category.iconEmoji} ${quizState.category.titleAr}",
+                                text = if (quizState.levelTitleAr.isNotBlank()) {
+                                    "${if (quizState.activeLevelNumber != null) "🗺️" else quizState.category.iconEmoji} ${quizState.levelTitleAr}"
+                                } else {
+                                    "${quizState.category.iconEmoji} ${quizState.category.titleAr}"
+                                },
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,

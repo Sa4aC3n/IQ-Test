@@ -38,6 +38,19 @@ interface UserProfileDao {
     @Query("UPDATE user_profile SET soundVolume = :volume WHERE id = 1")
     suspend fun updateSoundVolumeColumn(volume: Float)
 
+    @Query(
+        "UPDATE user_profile SET isSoundEnabled = :sfxEnabled, soundVolume = :sfxVolume, " +
+            "isAmbientMusicEnabled = :musicEnabled, musicVolume = :musicVolume, " +
+            "isMasterMuted = :masterMuted WHERE id = 1"
+    )
+    suspend fun updateAudioPreferencesColumns(
+        sfxEnabled: Boolean,
+        sfxVolume: Float,
+        musicEnabled: Boolean,
+        musicVolume: Float,
+        masterMuted: Boolean
+    )
+
     @Query("UPDATE user_profile SET themeMode = :themeMode, isDarkMode = :isDarkMode WHERE id = 1")
     suspend fun updateThemeModeColumn(themeMode: String, isDarkMode: Boolean)
 
@@ -213,6 +226,27 @@ interface HallOfFameDao {
     suspend fun clearEntries()
 }
 
+@Dao
+interface LevelProgressDao {
+    @Query("SELECT * FROM level_progress ORDER BY levelNumber ASC")
+    fun observeAllLevels(): Flow<List<LevelProgressEntity>>
+
+    @Query("SELECT * FROM level_progress ORDER BY levelNumber ASC")
+    suspend fun getAllLevelsDirect(): List<LevelProgressEntity>
+
+    @Query("SELECT * FROM level_progress WHERE levelNumber = :levelNumber LIMIT 1")
+    suspend fun getLevelDirect(levelNumber: Int): LevelProgressEntity?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnoreLevels(levels: List<LevelProgressEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertLevel(level: LevelProgressEntity)
+
+    @Query("DELETE FROM level_progress")
+    suspend fun clearLevels()
+}
+
 @Database(
     entities = [
         UserProfileEntity::class,
@@ -224,9 +258,10 @@ interface HallOfFameDao {
         FavoriteQuestionEntity::class,
         SavedQuizSessionEntity::class,
         DailyMissionEntity::class,
-        HallOfFameEntity::class
+        HallOfFameEntity::class,
+        LevelProgressEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -240,6 +275,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun savedSessionDao(): SavedSessionDao
     abstract fun dailyMissionDao(): DailyMissionDao
     abstract fun hallOfFameDao(): HallOfFameDao
+    abstract fun levelProgressDao(): LevelProgressDao
 
     companion object {
         val MIGRATION_5_6 = object : Migration(5, 6) {
@@ -327,6 +363,33 @@ abstract class AppDatabase : RoomDatabase() {
                         `timestamp` INTEGER NOT NULL
                     )
                     """.trimIndent()
+                )
+            }
+        }
+
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN musicVolume REAL NOT NULL DEFAULT 0.55")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN isMasterMuted INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `level_progress` (
+                        `levelNumber` INTEGER NOT NULL,
+                        `isUnlocked` INTEGER NOT NULL,
+                        `isCompleted` INTEGER NOT NULL,
+                        `starsEarned` INTEGER NOT NULL,
+                        `bestPercentage` INTEGER NOT NULL,
+                        `bestScore` INTEGER NOT NULL,
+                        `attemptsCount` INTEGER NOT NULL,
+                        `completionRewardClaimed` INTEGER NOT NULL,
+                        `completedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`levelNumber`)
+                    )
+                    """.trimIndent()
+                )
+                // Always guarantee Level 1 is unlocked after migration
+                db.execSQL(
+                    "INSERT OR IGNORE INTO `level_progress` VALUES (1, 1, 0, 0, 0, 0, 0, 0, 0)"
                 )
             }
         }

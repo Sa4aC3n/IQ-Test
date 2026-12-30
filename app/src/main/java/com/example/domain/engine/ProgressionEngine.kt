@@ -3,6 +3,7 @@ package com.example.domain.engine
 import com.example.data.local.QuizHistoryEntity
 import com.example.data.local.UserProfileEntity
 import com.example.domain.model.AchievementRarity
+import com.example.domain.model.CampaignLevelSpec
 import com.example.domain.model.CognitiveAxisScore
 import com.example.domain.model.DifficultyLevel
 import com.example.domain.model.LeagueTier
@@ -36,6 +37,139 @@ object ProgressionEngine {
         PlayerLevelSpec(9, "العبقري الخارق", "أداء ذهني فائق الاتساق والسرعة", "🚀", 8500, 80, 35, 0xFFF59E0B),
         PlayerLevelSpec(10, "سيد العقول", "القمة العليا في اختبر ذكاءك", "👑", 12000, 85, 50, 0xFFEAB308)
     )
+
+    /**
+     * 10 Structured Playable Campaign Levels with genuine escalating difficulty,
+     * clear passing accuracy requirements, star thresholds, and first-clear XP rewards.
+     */
+    val campaignLevels: List<CampaignLevelSpec> = listOf(
+        CampaignLevelSpec(
+            levelNumber = 1,
+            titleAr = "بوابة المبتدئ",
+            subtitleAr = "أساسيات المنطق والملاحظة السريعة",
+            iconEmoji = "🐣",
+            questionCount = 10,
+            difficultyPlan = List(8) { DifficultyLevel.EASY } + List(2) { DifficultyLevel.MEDIUM },
+            passThresholdPct = 60,
+            firstClearXpBonus = 60,
+            accentColorHex = 0xFF10B981
+        ),
+        CampaignLevelSpec(
+            levelNumber = 2,
+            titleAr = "طريق المستكشف",
+            subtitleAr = "توسيع المعرفة واكتشاف الأنماط",
+            iconEmoji = "🧭",
+            questionCount = 10,
+            difficultyPlan = List(5) { DifficultyLevel.EASY } + List(5) { DifficultyLevel.MEDIUM },
+            passThresholdPct = 60,
+            firstClearXpBonus = 80,
+            accentColorHex = 0xFF06B6D4
+        ),
+        CampaignLevelSpec(
+            levelNumber = 3,
+            titleAr = "تحدي الذكي",
+            subtitleAr = "حساب ذهني وتفكير منظم",
+            iconEmoji = "💡",
+            questionCount = 10,
+            difficultyPlan = List(2) { DifficultyLevel.EASY } + List(7) { DifficultyLevel.MEDIUM } + listOf(DifficultyLevel.HARD),
+            passThresholdPct = 60,
+            firstClearXpBonus = 100,
+            accentColorHex = 0xFF3B82F6
+        ),
+        CampaignLevelSpec(
+            levelNumber = 4,
+            titleAr = "مرحلة المتقدم",
+            subtitleAr = "استنتاج منطقي وتحليل أعمق",
+            iconEmoji = "⚡",
+            questionCount = 10,
+            difficultyPlan = List(5) { DifficultyLevel.MEDIUM } + List(5) { DifficultyLevel.HARD },
+            passThresholdPct = 60,
+            firstClearXpBonus = 120,
+            accentColorHex = 0xFF6366F1
+        ),
+        CampaignLevelSpec(
+            levelNumber = 5,
+            titleAr = "اختبار المحترف",
+            subtitleAr = "دقة أعلى عبر مجالات متنوعة",
+            iconEmoji = "🎯",
+            questionCount = 10,
+            difficultyPlan = List(2) { DifficultyLevel.MEDIUM } + List(6) { DifficultyLevel.HARD } + List(2) { DifficultyLevel.EXPERT },
+            passThresholdPct = 70,
+            firstClearXpBonus = 150,
+            accentColorHex = 0xFF8B5CF6
+        ),
+        CampaignLevelSpec(
+            levelNumber = 6,
+            titleAr = "ميدان العبقري",
+            subtitleAr = "ألغاز ذكاء وروابط غير تقليدية",
+            iconEmoji = "🧠",
+            questionCount = 10,
+            difficultyPlan = List(5) { DifficultyLevel.HARD } + List(5) { DifficultyLevel.EXPERT },
+            passThresholdPct = 70,
+            firstClearXpBonus = 180,
+            accentColorHex = 0xFFA855F7
+        ),
+        CampaignLevelSpec(
+            levelNumber = 7,
+            titleAr = "برج النخبة",
+            subtitleAr = "سرعة بديهة تحت تحدٍ عالٍ",
+            iconEmoji = "💠",
+            questionCount = 10,
+            difficultyPlan = List(2) { DifficultyLevel.HARD } + List(6) { DifficultyLevel.EXPERT } + List(2) { DifficultyLevel.GENIUS },
+            passThresholdPct = 70,
+            firstClearXpBonus = 210,
+            accentColorHex = 0xFFEC4899
+        ),
+        CampaignLevelSpec(
+            levelNumber = 8,
+            titleAr = "عرين الأسطورة",
+            subtitleAr = "متتاليات معقدة ومسائل خبراء",
+            iconEmoji = "🔥",
+            questionCount = 10,
+            difficultyPlan = List(5) { DifficultyLevel.EXPERT } + List(5) { DifficultyLevel.GENIUS },
+            passThresholdPct = 70,
+            firstClearXpBonus = 250,
+            accentColorHex = 0xFFF97316
+        ),
+        CampaignLevelSpec(
+            levelNumber = 9,
+            titleAr = "قمة العبقري الخارق",
+            subtitleAr = "اتساق ذهني فائق ودقة صارمة",
+            iconEmoji = "🚀",
+            questionCount = 10,
+            difficultyPlan = List(2) { DifficultyLevel.EXPERT } + List(8) { DifficultyLevel.GENIUS },
+            passThresholdPct = 80,
+            firstClearXpBonus = 300,
+            accentColorHex = 0xFFF59E0B
+        ),
+        CampaignLevelSpec(
+            levelNumber = 10,
+            titleAr = "تاج سيد العقول",
+            subtitleAr = "التحدي النهائي الأعظم في اختبر ذكاءك",
+            iconEmoji = "👑",
+            questionCount = 10,
+            difficultyPlan = List(10) { DifficultyLevel.GENIUS },
+            passThresholdPct = 80,
+            firstClearXpBonus = 400,
+            accentColorHex = 0xFFEAB308
+        )
+    )
+
+    fun getCampaignLevel(levelNumber: Int): CampaignLevelSpec? =
+        campaignLevels.find { it.levelNumber == levelNumber }
+
+    fun getNextCampaignLevel(currentLevelNumber: Int): CampaignLevelSpec? =
+        campaignLevels.find { it.levelNumber == currentLevelNumber + 1 }
+
+    fun isLevelPassed(percentage: Int, passThresholdPct: Int): Boolean =
+        percentage >= passThresholdPct
+
+    fun calculateLevelStars(percentage: Int, passThresholdPct: Int): Int = when {
+        percentage < passThresholdPct -> 0
+        percentage >= 90 -> 3
+        percentage >= 75 -> 2
+        else -> 1
+    }
 
     val correctEncouragementsAr: List<String> = listOf(
         "مذهل! إجابة صحيحة.",

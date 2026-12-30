@@ -31,12 +31,15 @@ data class UserProfileEntity(
     // v7 Next-Gen Progression, Audio & Gamification Fields
     val xp: Int = 0,
     val soundVolume: Float = 0.85f,
-    val isAmbientMusicEnabled: Boolean = false,
+    val isAmbientMusicEnabled: Boolean = true,
     val currentAnswerStreak: Int = 0,
     val bestAnswerStreak: Int = 0,
     val bossesDefeated: Int = 0,
     val lastSecondSaves: Int = 0,
-    val dailyChallengesCompleted: Int = 0
+    val dailyChallengesCompleted: Int = 0,
+    // v8 Full Game Audio System Fields
+    val musicVolume: Float = 0.55f,
+    val isMasterMuted: Boolean = false
 )
 
 @Entity(tableName = "quiz_history")
@@ -148,4 +151,17 @@ data class HallOfFameEntity(
     val challengeCode: String = "",
     val isFriendRecord: Boolean = false,
     val timestamp: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "level_progress")
+data class LevelProgressEntity(
+    @PrimaryKey val levelNumber: Int,
+    val isUnlocked: Boolean = false,
+    val isCompleted: Boolean = false,
+    val starsEarned: Int = 0,
+    val bestPercentage: Int = 0,
+    val bestScore: Int = 0,
+    val attemptsCount: Int = 0,
+    val completionRewardClaimed: Boolean = false,
+    val completedAt: Long = 0L
 )
